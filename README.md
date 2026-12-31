@@ -21,9 +21,11 @@ npm run preview
 
 - Click or tap the sky to launch the selected firework toward that point.
 - Choose **Peony**, **Willow**, or **Chrysanthemum**.
-- Press **Play** for a mix of all three types. You can still launch the selected shell by hand. **Pause** stops new automatic launches and lets the last bursts fade.
+- Press **Play** to start autoplay. All three types are enabled by default. You can still launch the selected shell by hand. **Pause** stops new automatic launches and lets the last bursts fade.
+- Open **Autoplay settings** beside Play to change the launch frequency, intensity (1–5 shells at once), burst size and horizontal spread. Select one or more firework types for autoplay. Changes apply to upcoming launches and are saved in this browser.
+- Use **Reset** to restore the defaults. Press Escape or tap the settings button again to close the panel.
 - Use the speaker to mute or restore sound. The fullscreen button appears on supported browsers.
-- Move the pointer, tap the skyline or press Tab to reveal the controls. They fade with the cursor after 3.5 seconds of inactivity.
+- Move the pointer, tap the skyline or press Tab to reveal the controls. They fade with the cursor after 3.5 seconds of inactivity unless the settings panel is open.
 - With the sky focused, press Enter or Space to launch. Use the arrow keys in the firework picker.
 
 The skyline sits in the bottom third of the screen. Clicks on the buildings do not launch shells.
@@ -31,7 +33,7 @@ The skyline sits in the bottom third of the screen. Clicks on the buildings do n
 ## Architecture
 
 - `fireworkRegistry.ts` lists firework types. Add a type by implementing `FireworkType` and appending it to the registry.
-- The picker sets `enabledTypeIds` for manual launches. Autoplay uses the simulation clock and picks independently from the registry.
+- The picker sets `enabledTypeIds` for manual launches. `autoplay.ts` plans volleys from a separate selection. The simulation clock controls the pace.
 - `backdropRegistry.ts` lists skylines. Add a backdrop by implementing `Backdrop` and appending it to the registry.
 
 ## Midtown backdrop
