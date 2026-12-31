@@ -68,13 +68,6 @@
   transition: opacity 180ms;
 }
 
-.hint span:last-child { display: none; }
-
-@media (pointer: coarse) {
-  .hint span:first-child { display: none; }
-  .hint span:last-child { display: inline; }
-}
-
 /* Give the burst over the i room below the crescent in narrow views. */
 @media (max-aspect-ratio: 4/5) {
   .brand { top: max(38%, min(240px, 48%)); }
@@ -106,7 +99,12 @@
   box-shadow: 0 10px 36px #02071855, inset 0 1px #ffffff0a;
   -webkit-backdrop-filter: blur(22px) saturate(120%);
   backdrop-filter: blur(22px) saturate(120%);
-  animation: appear 650ms ease-out;
+  transition: opacity 500ms ease;
+}
+
+[data-started="false"] .controls {
+  visibility: hidden;
+  opacity: 0;
 }
 
 .picker, .actions {
@@ -244,7 +242,7 @@
 
 .map-credit:hover, .map-credit:focus-visible { text-decoration: underline; }
 
-.controls, .map-credit { transition: opacity 220ms; }
+.map-credit { transition: opacity 220ms; }
 
 [data-idle="true"] .stage { cursor: none; }
 
