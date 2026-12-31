@@ -244,15 +244,15 @@
 
 .map-credit { transition: opacity 220ms; }
 
-[data-idle="true"]:not(:has(.autoplay:not([hidden]))) .stage { cursor: none; }
+[data-idle="true"]:not(:has([aria-expanded="true"])) .stage { cursor: none; }
 
-[data-idle="true"]:not(:has(.autoplay:not([hidden]))) :is(.controls, .brand, .map-credit) {
+[data-idle="true"]:not(:has([aria-expanded="true"])) :is(.controls, .brand, .map-credit) {
   pointer-events: none;
   opacity: 0;
   transition: opacity 850ms ease;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 750px) {
   .controls {
     left: auto;
     right: max(var(--gutter), env(safe-area-inset-right));
@@ -260,7 +260,7 @@
   }
 }
 
-@media (max-width: 720px), (max-height: 480px) {
+@media (max-width: 750px), (max-height: 480px) {
   .app { --nav-height: 50px; }
 
   .controls {
@@ -292,7 +292,7 @@
     pointer-events: none;
   }
 
-  .shell:has(:focus-visible) span, .shell:hover span { opacity: 1; }
+  .controls:not(:has([aria-expanded="true"])) .shell:is(:has(:focus-visible), :hover) span { opacity: 1; }
   .actions, .picker { gap: 0; }
   .actions { padding: 0; }
   .actions::before { margin: 0 clamp(3px, 1.4vw, 8px); height: 20px; }
@@ -300,16 +300,14 @@
   .actions > .play { margin-right: 1px; }
 }
 
-@media (max-width: 720px) {
-  [data-started="true"] .controls {
-    max-width: calc(100% - var(--logo-corner-width) - 2 * var(--gutter) - 12px);
-  }
+@media (max-width: 450px) {
+  .app { --logo-corner-width: 74px; --gutter: 10px; }
+  .shell { width: 10vw; }
 }
 
-@media (max-width: 410px) {
+@media (max-width: 375px) {
   [data-started="true"] .brand { display: none; }
   [data-started="true"] .controls {
-    max-width: none;
     right: 50%;
     transform: translateX(50%);
   }

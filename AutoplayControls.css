@@ -3,7 +3,7 @@
   color: #d4bcff;
 }
 
-.actions:has(.autoplay:not([hidden])) > button::after {
+.actions:has([aria-expanded="true"]) > button::after {
   display: none;
 }
 
@@ -158,10 +158,19 @@
   outline-offset: 2px;
 }
 
-@media (max-width: 410px) {
+@media (max-width: 375px) {
   .autoplay {
     right: 50%;
     transform: translateX(50%);
     padding-inline: 14px;
   }
+}
+
+@media (max-height: 435px) {
+  .autoplay { padding-block: 5px 10px; }
+  .autoplay header { margin: 0; }
+  .setting { min-height: 32px; }
+  .autoplay fieldset { margin-top: 4px; }
+  .autoplay legend { padding-bottom: 6px; }
+  .autoplay-types label { padding-block: 6px; }
 }
