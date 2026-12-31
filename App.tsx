@@ -124,6 +124,9 @@ function App() {
         </div>
       </header>
 
+      <a className="map-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
+        © OpenStreetMap contributors
+      </a>
       <p className="hint">Click the sky to launch a firework</p>
     </div>
   )

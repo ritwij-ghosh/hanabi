@@ -156,3 +156,19 @@
     font-size: 0.75rem;
   }
 }
+
+.map-credit {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 3px 6px;
+  font-size: 10px;
+  color: #d2d9e4;
+  background: rgba(3, 7, 18, 0.8);
+  text-decoration: none;
+}
+
+.map-credit:hover,
+.map-credit:focus-visible {
+  text-decoration: underline;
+}
