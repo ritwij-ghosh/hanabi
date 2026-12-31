@@ -1,14 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#07101f"/>
-  <circle cx="32" cy="28" r="4" fill="#ffe08a"/>
-  <g stroke="#ff6b8a" stroke-width="2.4" stroke-linecap="round">
-    <path d="M32 10v10"/>
-    <path d="M32 36v12"/>
-    <path d="M14 28h10"/>
-    <path d="M40 28h10"/>
-    <path d="M19 15l7 7"/>
-    <path d="M38 34l7 7"/>
-    <path d="M45 15l-7 7"/>
-    <path d="M26 34l-7 7"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-24 -24 48 48" fill="#bc9aff">
+  <defs>
+    <g id="pair">
+      <path d="M0 -6 Q-3.5 -17 0 -18 Q3.5 -17 0 -6"/>
+      <circle cy="-21.5" r="1.35"/>
+      <path transform="rotate(30)" d="M0 -5 Q-3 -15 0 -16 Q3 -15 0 -5"/>
+    </g>
+  </defs>
+  <use href="#pair" transform="rotate(15)"/>
+  <use href="#pair" transform="rotate(75)"/>
+  <use href="#pair" transform="rotate(135)"/>
+  <use href="#pair" transform="rotate(195)"/>
+  <use href="#pair" transform="rotate(255)"/>
+  <use href="#pair" transform="rotate(315)"/>
+  <circle r="2.65" fill="#fff1dc"/>
 </svg>

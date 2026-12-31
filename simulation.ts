@@ -2,9 +2,9 @@ import { sceneScale } from './air'
 import { collectLights } from './lighting'
 import { Smoke } from './smoke'
 import { getBackdrop, skylineTopFor } from './backdropRegistry'
-import { pickEnabledType } from './fireworkRegistry'
+import { fireworkTypes, pickEnabledType } from './fireworkRegistry'
 import { ShowAudio } from './audio'
-import { clamp } from './math'
+import { clamp, pick, rand } from './math'
 import { STEP } from './shared'
 import { advance, Embers, launch, type Shell } from './shell'
 import { FireworkRenderer } from './fireworkRenderer'
@@ -27,6 +27,7 @@ export class FireworksShow {
   private lights: BurstLight[] = []
   private smoke = new Smoke()
   private time = 0
+  private nextLaunch = Infinity
   private renderer = new FireworkRenderer()
   private accumulator = 0
   private raf = 0
@@ -106,13 +107,27 @@ export class FireworksShow {
     await this.audio.unlock()
   }
 
-  launchToward(target: Vec2): boolean {
+  setAutoplay(playing: boolean): void {
+    // Launch immediately in the play gesture so the browser can enable audio.
+    if (playing) this.launchAutomatic()
+    else this.nextLaunch = Infinity
+  }
+
+  private launchAutomatic(): void {
+    const margin = Math.min(0.4, this.height * 0.28 / this.width)
+    this.launchToward({
+      x: this.width * rand(margin, 1 - margin),
+      y: this.skylineTop() * rand(0.36, 0.66),
+    }, pick(fireworkTypes))
+    this.nextLaunch = this.time + rand(2.2, 4.4)
+  }
+
+  launchToward(target: Vec2, type = pickEnabledType(this.enabledTypeIds)): boolean {
     const skylineTop = this.skylineTop()
     if (target.y >= skylineTop) {
       return false
     }
 
-    const type = pickEnabledType(this.enabledTypeIds)
     const scale = sceneScale(this.width, this.height)
     const shell = launch(type, target, scale, this.height - 4)
     this.shells.push(shell)
@@ -148,6 +163,7 @@ export class FireworksShow {
 
   private update(): void {
     this.time += STEP
+    if (this.time >= this.nextLaunch) this.launchAutomatic()
     this.smoke.update(this.time, this.width, this.height)
     this.embers.update()
     let active = 0

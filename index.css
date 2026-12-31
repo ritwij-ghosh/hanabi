@@ -1,6 +1,6 @@
 :root {
-  font-family: "Avenir Next", "Segoe UI", sans-serif;
-  color: #f7f1e4;
+  font-family: "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  color: #f1f0fc;
   background: #04060f;
   font-synthesis: none;
   text-rendering: optimizeLegibility;

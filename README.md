@@ -1,6 +1,6 @@
-# Atlanta Midtown Fireworks
+# Hanabi
 
-Happy New Year fireworks simulator for Ritwij Ghosh. Click the night sky over a map-based Atlanta Midtown skyline to launch peony, willow, or chrysanthemum shells.
+Launch fireworks over Atlanta’s Midtown skyline, or play a continuous show in fullscreen.
 
 ## Run locally
 
@@ -21,14 +21,17 @@ npm run preview
 
 - Click or tap the sky to launch the selected firework toward that point.
 - Choose **Peony**, **Willow**, or **Chrysanthemum**.
-- Use **Mute** to silence launch and burst sounds.
+- Press **Play** for a mix of all three types. You can still launch the selected shell by hand. **Pause** stops new automatic launches and lets the last bursts fade.
+- Use the speaker to mute or restore sound. The fullscreen button appears on supported browsers.
+- After the first launch, the controls and cursor fade after 3.5 seconds of inactivity. Move the pointer, tap the skyline or press Tab to bring them back.
+- With the sky focused, press Enter or Space to launch. Use the arrow keys in the firework picker.
 
 The skyline sits in the bottom third of the screen. Clicks on the buildings do not launch shells.
 
 ## Architecture
 
 - `fireworkRegistry.ts` lists firework types. Add a type by implementing `FireworkType` and appending it to the registry.
-- Enabled types are stored as a list (`enabledTypeIds`). The MVP picker selects one, but launch already picks at random from every enabled type.
+- The picker sets `enabledTypeIds` for manual launches. Autoplay uses the simulation clock and picks independently from the registry.
 - `backdropRegistry.ts` lists skylines. Add a backdrop by implementing `Backdrop` and appending it to the registry.
 
 ## Midtown backdrop
