@@ -73,3 +73,21 @@ test('cloud and smoke time steps agree, with independent Brownian motion', () =>
     assert.notEqual(cloud.x, drift(92, hz, 0.35).x)
   }
 })
+
+test('camera depth changes angular size, brightness and ascent without moving the target', () => {
+  const target = { x: 520, y: 230 }
+  const [near, far] = [210, 400].map(depth => launch(fireworkTypes[0], target, 1, 816, depth))
+  assert.ok(near.ppm > far.ppm && near.transmission > far.transmission)
+  assert.ok(near.flight < far.flight)
+  for (const shell of [near, far]) {
+    assert.ok(Math.abs(shell.origin.y + shell.y * shell.ppm - 816) < 1e-6)
+    const embers = new Embers()
+    for (let tick = 0; tick < 240 && shell.age < 0; tick++) advance(shell, embers)
+    assert.ok(shell.stars.length > 0)
+    assert.deepEqual(shell.origin, target)
+    const smoke = new Smoke()
+    smoke.emit(shell, false)
+    assert.ok(smoke.puffs.every(p => p.depth === shell.depth))
+  }
+  assert.equal(near.stars.length, far.stars.length)
+})

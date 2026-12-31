@@ -40,6 +40,13 @@ export interface FireworkType {
   burst: (origin: Vec2, scale: number) => BurstResult
 }
 
+// Screen position in CSS pixels and camera range in metres.
+export interface BurstLight extends Vec2 {
+  depth: number
+  color: string
+  intensity: number
+}
+
 export interface Backdrop {
   id: string
   name: string
@@ -49,6 +56,7 @@ export interface Backdrop {
     width: number,
     height: number,
     time: number,
+    lights?: readonly BurstLight[],
   ) => void
 }
 

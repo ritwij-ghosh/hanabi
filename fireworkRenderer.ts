@@ -1,7 +1,7 @@
 import { WIND } from './air'
 import type { Smoke } from './smoke'
 import { hash } from './math'
-import { CAMERA_DISTANCE, HISTORY_INTERVAL, STEP } from './shared'
+import { HISTORY_INTERVAL, STEP } from './shared'
 import type { Particle } from './types'
 import type { Embers, Shell } from './shell'
 
@@ -135,20 +135,20 @@ export class FireworkRenderer {
     }
 
     for (const e of embers.items) {
-      const { ppm, origin, scale } = e.shell
-      const p = ppm * CAMERA_DISTANCE / (CAMERA_DISTANCE + e.z)
+      const { ppm, origin, scale, depth, transmission } = e.shell
+      const p = ppm * depth / (depth + e.z)
       const x = origin.x + e.x * p
       const y = origin.y + e.y * p
       const t = e.life / e.maxLife
       const flicker = 0.66 + 0.34 * Math.sin(e.phase + e.life * (32 + e.phase * 5))
       const sprite = e.gold ? (t < 0.37 ? this.coal : this.gold) : this.silver
-      stamp(ctx, sprite, x, y, (2 + 4 * t) * e.size * Math.sqrt(scale), t * flicker)
+      stamp(ctx, sprite, x, y, (2 + 4 * t) * e.size * Math.sqrt(scale), t * flicker * transmission)
     }
 
     for (const shell of shells) {
-      const { origin, ppm, scale } = shell
+      const { origin, ppm, scale, transmission } = shell
       for (const star of shell.stars) {
-        const depth = CAMERA_DISTANCE / (CAMERA_DISTANCE + star.z)
+        const depth = shell.depth / (shell.depth + star.z)
         const p = ppm * depth
         const x = origin.x + star.x * p
         const y = origin.y + star.y * p
@@ -156,14 +156,14 @@ export class FireworkRenderer {
         const burn = star.life / star.maxLife
         const fade = Math.min(1, burn * 3.4)
         const shimmer = Math.sin(star.phase + age * (19 + star.phase * 3))
-        const intensity = fade * (0.88 + shimmer * (0.10 + 0.24 * (1 - burn)))
+        const intensity = transmission * fade * (0.88 + shimmer * (0.10 + 0.24 * (1 - burn)))
         const radius = star.size * Math.sqrt(scale) * depth * (0.6 + 0.4 * fade)
-        if (star.history) filament(ctx, shell, star, x, y, fade)
+        if (star.history) filament(ctx, shell, star, x, y, fade * transmission)
         const color = star.trail === 'gold' && burn < 0.22 ? '#ff7618' : star.color
         if (!this.lights.has(color)) this.lights.set(color, light(color))
         // Project the velocity over a short exposure. Fast stars draw longer streaks.
         const exposure = Math.min(age, star.trail === 'none' ? 0.021 : 0.066)
-        const recession = star.vz / (CAMERA_DISTANCE + star.z)
+        const recession = star.vz / (shell.depth + star.z)
         const dx = p * (star.vx - star.x * recession) * exposure
         const dy = p * (star.vy - star.y * recession) * exposure
         streak(ctx, x, y, dx, dy, radius * 1.05, color, intensity * 0.69)
@@ -179,24 +179,24 @@ export class FireworkRenderer {
     const y = origin.y + shell.y * ppm
     const elapsed = flight + age
     const exposure = Math.min(elapsed, 0.027) * ppm
-    const brightness = 0.8 + 0.19 * Math.cos(age * 64)
+    const brightness = shell.transmission * (0.8 + 0.19 * Math.cos(age * 64))
     if (elapsed < 0.14) {
       stamp(ctx, this.flash, origin.x - shell.vx * flight * ppm, y - elapsed * shell.vy * ppm,
         84 * scale, 0.75 * (1 - elapsed / 0.14) ** 2)
     }
     streak(ctx, x, y, shell.vx * exposure, shell.vy * exposure, scale * 1.5, shell.color, brightness)
     stamp(ctx, this.gold, x, y, 20 * scale, brightness)
-    stamp(ctx, this.silver, x, y, 9 * scale, 1)
+    stamp(ctx, this.silver, x, y, 9 * scale, shell.transmission)
   }
 
   private atmosphere(ctx: CanvasRenderingContext2D, shell: Shell): void {
     const { age, ppm, origin, color, scale } = shell
     const x = origin.x + WIND * age * ppm
     const y = origin.y - age * ppm
-    const flash = Math.exp(-age * 19)
+    const flash = shell.transmission * Math.exp(-age * 19)
     if (!this.haze.has(color)) this.haze.set(color, light(color, true))
     stamp(ctx, this.haze.get(color)!, x, y, scale * (190 + 85 * age),
-      0.31 * flash + 0.092 * Math.exp(-age * 1.8))
+      0.31 * flash + 0.092 * shell.transmission * Math.exp(-age * 1.8))
 
     if (age < 0.28) {
       stamp(ctx, this.flash, x, y, (75 + 250 * age) * scale, flash)

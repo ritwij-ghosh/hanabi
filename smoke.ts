@@ -10,6 +10,7 @@ interface Puff {
   radius: number
   dx: number
   dy: number
+  depth: number
   ppm: number
   trail: boolean
 }
@@ -37,7 +38,7 @@ export class Smoke {
         radius: (trail ? rand(1, 2.5) : rand(3, 7)) * ppm,
         dx: speed * Math.cos(angle),
         dy: speed * Math.sin(angle),
-        ppm, trail,
+        depth: shell.depth, ppm, trail,
       })
     }
   }
