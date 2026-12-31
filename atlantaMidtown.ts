@@ -5,8 +5,15 @@ import type { Backdrop } from './types'
 
 // Only atmospheric parcels move. Cache the full projected scene per viewport.
 function prepare(width: number, height: number, dpr: number) {
-  const skyline = city(width,height,dpr)
-  return {width,height,dpr,skyline,night:sky(width,height,skyline.horizon,dpr),drift:clouds(width,height)}
+  const skyline = city(width, height, dpr)
+  return {
+    width,
+    height,
+    dpr,
+    skyline,
+    night: sky(width, height, skyline.horizon, dpr),
+    drift: clouds(width, height),
+  }
 }
 
 let scene: ReturnType<typeof prepare> | undefined
@@ -15,14 +22,14 @@ export const atlantaMidtown: Backdrop = {
   id: 'atlanta-midtown',
   name: 'Atlanta Midtown',
   skylineRatio: 1 / 3,
-  draw(ctx,width,height,time) {
+  draw(ctx, width, height, time) {
     const dpr = ctx.getTransform().a
-    if (!scene || scene.width!==width || scene.height!==height || scene.dpr!==dpr) {
-      scene = prepare(width,height,dpr)
+    if (!scene || scene.width !== width || scene.height !== height || scene.dpr !== dpr) {
+      scene = prepare(width, height, dpr)
     }
-    ctx.drawImage(scene.night,0,0,width,height)
-    scene.drift(ctx,time)
-    const {image,top} = scene.skyline
-    ctx.drawImage(image,0,top,width,height-top)
+    ctx.drawImage(scene.night, 0, 0, width, height)
+    scene.drift(ctx, time)
+    const { image, top } = scene.skyline
+    ctx.drawImage(image, 0, top, width, height - top)
   },
 }
