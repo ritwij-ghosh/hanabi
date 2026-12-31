@@ -23,7 +23,7 @@ npm run preview
 - Choose **Peony**, **Willow**, or **Chrysanthemum**.
 - Press **Play** for a mix of all three types. You can still launch the selected shell by hand. **Pause** stops new automatic launches and lets the last bursts fade.
 - Use the speaker to mute or restore sound. The fullscreen button appears on supported browsers.
-- After the first launch, the controls and cursor fade after 3.5 seconds of inactivity. Move the pointer, tap the skyline or press Tab to bring them back.
+- Move the pointer, tap the skyline or press Tab to reveal the controls. They fade with the cursor after 3.5 seconds of inactivity.
 - With the sky focused, press Enter or Space to launch. Use the arrow keys in the firework picker.
 
 The skyline sits in the bottom third of the screen. Clicks on the buildings do not launch shells.

@@ -16,26 +16,25 @@ declare global {
   }
 }
 
-function useIdle(started: boolean) {
-  const [idle, setIdle] = useState(false)
+function useOverlay() {
+  const [phase, setPhase] = useState<'intro' | 'active' | 'idle'>('intro')
 
   useEffect(() => {
     let timer: number
     const wake = () => {
-      setIdle(false)
+      setPhase('active')
       window.clearTimeout(timer)
-      timer = window.setTimeout(() => setIdle(true), started ? 3500 : 7000)
+      timer = window.setTimeout(() => setPhase('idle'), 3500)
     }
     const events = ['pointermove', 'pointerdown', 'keydown', 'focusin', 'fullscreenchange']
-    wake()
     for (const event of events) window.addEventListener(event, wake)
     return () => {
       window.clearTimeout(timer)
       for (const event of events) window.removeEventListener(event, wake)
     }
-  }, [started])
+  }, [])
 
-  return idle
+  return phase
 }
 
 function FullscreenButton() {
@@ -76,8 +75,7 @@ function App() {
   const [selected, setSelected] = useState(DEFAULT_FIREWORK_ID)
   const [muted, setMuted] = useState(false)
   const [playing, setPlaying] = useState(false)
-  const [started, setStarted] = useState(false)
-  const idle = useIdle(started)
+  const overlay = useOverlay()
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -111,17 +109,16 @@ function App() {
   }, [autoplay])
 
   const launch = (x: number, y: number) => {
-    if (showRef.current?.launchToward({ x, y })) setStarted(true)
+    showRef.current?.launchToward({ x, y })
   }
 
   const toggleAutoplay = () => {
     showRef.current?.setAutoplay(!playing)
     setPlaying(!playing)
-    setStarted(true)
   }
 
   return (
-    <main className="app" data-idle={idle} data-started={started}>
+    <main className="app" data-idle={overlay === 'idle'} data-started={overlay !== 'intro'}>
       <canvas
         ref={canvasRef}
         className="stage"
@@ -142,7 +139,7 @@ function App() {
 
       <header className="brand">
         <h1 aria-label="Hanabi"><Wordmark /></h1>
-        <p className="hint"><span>Click</span><span>Tap</span> the sky to launch a firework</p>
+        <p className="hint">Touch the sky. Watch it bloom.</p>
       </header>
 
       <div className="controls" role="group" aria-label="Show controls">
