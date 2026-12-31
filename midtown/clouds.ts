@@ -1,4 +1,8 @@
-import { advectAir, createAirParcel } from '../air'
+import { advectAir, createAirParcel, PIXELS_PER_METRE, sceneScale } from '../air'
+import { irradiance } from '../lighting'
+import { CAMERA_DISTANCE } from '../shared'
+import type { BurstLight } from '../types'
+import { surface } from './paint'
 import { clamp, hash } from '../math'
 
 // Wind and Brownian diffusion come from the same air field as shell smoke.
@@ -37,7 +41,60 @@ function vapour(seed: number) {
 
 let textures: HTMLCanvasElement[] | undefined
 
+// Accumulate incident light at low resolution and mask it by the same
+// drifting density textures as the unlit clouds. Clear sky stays transparent.
+function cloudLighting(width: number, height: number) {
+  const scale = sceneScale(width, height)
+  const resolution = Math.min(0.5, 720 / width, 440 / height)
+  const mask = surface(width * resolution, height * resolution)
+  const glow = surface(mask.canvas.width, mask.canvas.height)
+  const w = mask.canvas.width
+  const h = mask.canvas.height
+  const footprints = new Map<string, HTMLCanvasElement>()
+
+  function footprint(color: string) {
+    let image = footprints.get(color)
+    if (!image) {
+      const light = surface(192, 192)
+      const gradient = light.createRadialGradient(96, 96, 0, 96, 96, 96)
+      for (let i = 0; i <= 12; i++) {
+        const r = i / 12
+        const alpha = Math.round(255 * (1 - r * r) ** 2 / (1 + 12 * r * r))
+        gradient.addColorStop(r, color + alpha.toString(16).padStart(2, '0'))
+      }
+      light.fillStyle = gradient
+      light.fillRect(0, 0, 192, 192)
+      image = light.canvas
+      footprints.set(color, image)
+    }
+    return image
+  }
+
+  function draw(ctx: CanvasRenderingContext2D, lights: readonly BurstLight[], depth: number) {
+    glow.clearRect(0, 0, w, h)
+    glow.globalCompositeOperation = 'lighter'
+    for (const light of lights) {
+      const radius = 85
+      const gain = irradiance(light, light.x, light.y, depth, scale, radius)
+      const ppm = PIXELS_PER_METRE * scale * CAMERA_DISTANCE / Math.sqrt(depth * light.depth)
+      const r = 3.5 * radius * ppm * resolution
+      glow.globalAlpha = Math.min(1, gain)
+      glow.drawImage(footprint(light.color), light.x * resolution - r, light.y * resolution - r, 2 * r, 2 * r)
+    }
+    glow.globalCompositeOperation = 'destination-in'
+    glow.globalAlpha = 1
+    glow.drawImage(mask.canvas, 0, 0)
+    ctx.globalCompositeOperation = 'lighter'
+    ctx.globalAlpha = 1
+    ctx.drawImage(glow.canvas, 0, 0, w / resolution, h / resolution)
+    ctx.globalCompositeOperation = 'source-over'
+    mask.clearRect(0, 0, w, h)
+  }
+  return { draw, mask, resolution }
+}
+
 export function clouds(width: number, height: number) {
+  const lighting = cloudLighting(width, height)
   textures ??= [vapour(11), vapour(5863), vapour(35177)]
   const layers = Array.from({ length: 27 }, (_, i) => {
     const low = i >= 14
@@ -54,18 +111,28 @@ export function clouds(width: number, height: number) {
     }
   })
   let previous: number | undefined
-  return (ctx: CanvasRenderingContext2D, time: number) => {
+  return (ctx: CanvasRenderingContext2D, time: number, lights: readonly BurstLight[] = []) => {
     const dt = clamp(time - (previous ?? time), 0, 0.1)
     previous = time
     ctx.save()
-    for (const { parcel, texture, w, h, y, opacity } of layers) {
+    for (let i = 0; i < layers.length; i++) {
+      const { parcel, texture, w, h, y, opacity } = layers[i]!
       if (dt) advectAir(parcel, time, dt, width, height, 0.35)
       if (parcel.x > width + w / 2 || parcel.x < -w / 2) {
         parcel.x += (parcel.x < 0 ? 1 : -1) * (width + w)
         parcel.y = y
       }
       ctx.globalAlpha = opacity
-      ctx.drawImage(texture, parcel.x - w / 2, parcel.y - h / 2, w, h)
+      const left = parcel.x - w / 2
+      const top = parcel.y - h / 2
+      ctx.drawImage(texture, left, top, w, h)
+      if (lights.length) {
+        const { mask, resolution: r } = lighting
+        mask.globalAlpha = opacity * 4
+        mask.drawImage(texture, left * r, top * r, w * r, h * r)
+        if (i === 13) lighting.draw(ctx, lights, 365)
+        if (i === layers.length - 1) lighting.draw(ctx, lights, 465)
+      }
     }
     ctx.restore()
   }

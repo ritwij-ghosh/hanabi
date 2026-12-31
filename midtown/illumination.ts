@@ -78,7 +78,7 @@ export function receivers(
       const face = faces[id - 1]
       // Exposed parapets catch more light than recessed street-level glazing.
       const exposure = 1 - (Math.floor(i / w) + 0.5 - face.top) / (face.bottom - face.top)
-      pixels[i * 4 + 3] = face.nz > 0 ? 234 : 68 + 120 * exposure + 62 * exposure ** 12
+      pixels[i * 4 + 3] = face.nz > 0 ? 138 : 68 + 120 * exposure + 62 * exposure ** 12
     }
     const active = [...visible]
     return (ctx: Context, lights: readonly BurstLight[]) => {
