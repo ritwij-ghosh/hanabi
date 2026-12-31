@@ -1,8 +1,9 @@
-import { WIND } from './air'
+import { irradiance } from './lighting'
+import { WIND, PIXELS_PER_METRE } from './air'
 import type { Smoke } from './smoke'
 import { hash } from './math'
-import { HISTORY_INTERVAL, STEP } from './shared'
-import type { Particle } from './types'
+import { CAMERA_DISTANCE, HISTORY_INTERVAL, STEP } from './shared'
+import type { BurstLight, Particle } from './types'
 import type { Embers, Shell } from './shell'
 
 function texture(size: number): CanvasRenderingContext2D {
@@ -112,12 +113,27 @@ export class FireworkRenderer {
   private lights = new Map<string, HTMLCanvasElement>()
   private haze = new Map<string, HTMLCanvasElement>()
   private cloud = smoke()
+  private litSmoke = new Map<string, HTMLCanvasElement>()
   private gold = light('#ff991d')
   private coal = light('#ff4b09')
   private silver = light('#fff2db')
   private flash = light('#ffdfac', true)
 
-  draw(ctx: CanvasRenderingContext2D, shells: Shell[], embers: Embers, smoke: Smoke): void {
+  private tintedSmoke(color: string): HTMLCanvasElement {
+    let sprite = this.litSmoke.get(color)
+    if (!sprite) {
+      const ctx = texture(this.cloud.width)
+      ctx.drawImage(this.cloud, 0, 0)
+      ctx.globalCompositeOperation = 'source-in'
+      ctx.fillStyle = color
+      ctx.fillRect(0, 0, this.cloud.width, this.cloud.height)
+      sprite = ctx.canvas
+      this.litSmoke.set(color, sprite)
+    }
+    return sprite
+  }
+
+  draw(ctx: CanvasRenderingContext2D, shells: Shell[], embers: Embers, smoke: Smoke, lights: readonly BurstLight[]): void {
     if (!shells.length && !embers.items.length && !smoke.puffs.length) return
     ctx.save()
     // Unlit residual smoke attenuates the sky and dims as it disperses.
@@ -128,6 +144,18 @@ export class FireworkRenderer {
       stamp(ctx, this.cloud, air.x, air.y, radius, opacity)
     }
     ctx.globalCompositeOperation = 'lighter'
+    // Retain the original puff's turbulent opacity, even when re-lit by a
+    // different shell several seconds after its own stars have gone out.
+    for (const light of lights) {
+      const sprite = this.tintedSmoke(light.color)
+      for (const puff of smoke.puffs) {
+        const { air, radius, age, lifetime, depth, ppm, trail } = puff
+        const scale = ppm * depth / (PIXELS_PER_METRE * CAMERA_DISTANCE)
+        const incident = irradiance(light, air.x, air.y, depth, scale, 51)
+        const opacity = incident * (1 - age / lifetime) * (trail ? 0.21 : 0.30)
+        if (opacity > 0.004) stamp(ctx, sprite, air.x, air.y, radius, opacity)
+      }
+    }
     ctx.lineCap = 'round'
     for (const shell of shells) {
       if (shell.age < 0) this.ascent(ctx, shell)

@@ -22,14 +22,15 @@ export const atlantaMidtown: Backdrop = {
   id: 'atlanta-midtown',
   name: 'Atlanta Midtown',
   skylineRatio: 1 / 3,
-  draw(ctx, width, height, time) {
+  draw(ctx, width, height, time, lights = []) {
     const dpr = ctx.getTransform().a
     if (!scene || scene.width !== width || scene.height !== height || scene.dpr !== dpr) {
       scene = prepare(width, height, dpr)
     }
     ctx.drawImage(scene.night, 0, 0, width, height)
-    scene.drift(ctx, time)
+    scene.drift(ctx, time, lights)
     const { image, top } = scene.skyline
     ctx.drawImage(image, 0, top, width, height - top)
+    scene.skyline.illuminate(ctx, lights)
   },
 }

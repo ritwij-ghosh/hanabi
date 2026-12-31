@@ -1,7 +1,8 @@
+import { updateLight } from './lighting'
 import { PIXELS_PER_METRE, WIND } from './air'
 import { rand } from './math'
 import { ascentTime, belowBurst, CAMERA_DISTANCE, HISTORY_INTERVAL, integrate, STEP } from './shared'
-import type { Body, FireworkType, Particle, Vec2 } from './types'
+import type { Body, BurstLight, FireworkType, Particle, Vec2 } from './types'
 
 // Speed up only the flight to the break. Burn times run in real seconds.
 const ASCENT_RATE = 3.8
@@ -10,6 +11,7 @@ const MAX_EMBERS = 5200
 export interface Shell {
   origin: Vec2
   type: FireworkType
+  light: BurstLight
   scale: number
   depth: number
   transmission: number
@@ -42,6 +44,7 @@ export function launch(
     type, origin, scale, depth, transmission, ppm, flight: flight / ASCENT_RATE,
     tick: 0, age: -flight / ASCENT_RATE, x: -drift, y: height,
     vx: drift * ASCENT_RATE / Math.max(flight, STEP), vy: 0, color: type.rocketColor,
+    light: { ...origin, depth, color: type.rocketColor, intensity: 0 },
     stars: [], phase: rand(0, 2 * Math.PI),
   }
 }
@@ -149,5 +152,6 @@ export function advance(shell: Shell, embers: Embers): boolean {
     }
   }
   shell.stars.length = active
+  updateLight(shell)
   return climbing
 }

@@ -1,4 +1,5 @@
 import { sceneScale } from './air'
+import { collectLights } from './lighting'
 import { Smoke } from './smoke'
 import { getBackdrop, skylineTopFor } from './backdropRegistry'
 import { pickEnabledType } from './fireworkRegistry'
@@ -7,7 +8,7 @@ import { clamp } from './math'
 import { STEP } from './shared'
 import { advance, Embers, launch, type Shell } from './shell'
 import { FireworkRenderer } from './fireworkRenderer'
-import type { ShowDebugState, Vec2 } from './types'
+import type { BurstLight, ShowDebugState, Vec2 } from './types'
 
 export interface ShowOptions {
   backdropId: string
@@ -23,6 +24,7 @@ export class FireworksShow {
   private enabledTypeIds: string[]
   private shells: Shell[] = []
   private embers = new Embers()
+  private lights: BurstLight[] = []
   private smoke = new Smoke()
   private time = 0
   private renderer = new FireworkRenderer()
@@ -166,7 +168,8 @@ export class FireworksShow {
 
   private draw(time: number): void {
     const backdrop = getBackdrop(this.backdropId)
-    backdrop.draw(this.ctx, this.width, this.height, time)
-    this.renderer.draw(this.ctx, this.shells, this.embers, this.smoke)
+    collectLights(this.shells, this.lights)
+    backdrop.draw(this.ctx, this.width, this.height, time, this.lights)
+    this.renderer.draw(this.ctx, this.shells, this.embers, this.smoke, this.lights)
   }
 }
