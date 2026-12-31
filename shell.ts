@@ -11,6 +11,8 @@ export interface Shell {
   origin: Vec2
   type: FireworkType
   scale: number
+  depth: number
+  transmission: number
   ppm: number
   flight: number
   tick: number
@@ -24,14 +26,20 @@ export interface Shell {
   phase: number
 }
 
-export function launch(type: FireworkType, origin: Vec2, scale: number, ground: number): Shell {
+// Place the break along the ray through the pointer. Keep the underlying
+// shell and star velocities in metres, projecting the entire flight at range.
+export function launch(
+  type: FireworkType, origin: Vec2, sceneScale: number, ground: number, depth = rand(210, 400),
+): Shell {
+  const scale = sceneScale * CAMERA_DISTANCE / depth
+  const transmission = Math.exp(-0.0022 * (depth - 210))
   const ppm = PIXELS_PER_METRE * scale
   const height = Math.max(0, ground - origin.y) / ppm
   const flight = ascentTime(height)
   // Keep the launch visible when targeting the upwind edge of the screen.
   const drift = Math.min(WIND * flight, Math.max(0, origin.x - 3) / ppm)
   return {
-    type, origin, scale, ppm, flight: flight / ASCENT_RATE,
+    type, origin, scale, depth, transmission, ppm, flight: flight / ASCENT_RATE,
     tick: 0, age: -flight / ASCENT_RATE, x: -drift, y: height,
     vx: drift * ASCENT_RATE / Math.max(flight, STEP), vy: 0, color: type.rocketColor,
     stars: [], phase: rand(0, 2 * Math.PI),
@@ -110,7 +118,8 @@ export function advance(shell: Shell, embers: Embers): boolean {
     return false
   }
   if (climbing) {
-    const burst = shell.type.burst(shell.origin, shell.scale)
+    // Preserve the number of stars when a shell is farther away.
+    const burst = shell.type.burst(shell.origin, shell.scale * shell.depth / CAMERA_DISTANCE)
     shell.color = burst.color
     shell.stars = burst.particles
   }
@@ -127,7 +136,7 @@ export function advance(shell: Shell, embers: Embers): boolean {
     // Keep a circular buffer of projected positions for the luminous filament.
     if (shell.tick % HISTORY_INTERVAL === 0) {
       const index = (2 * shell.tick / HISTORY_INTERVAL) % star.history.length
-      const p = shell.ppm * CAMERA_DISTANCE / (CAMERA_DISTANCE + star.z)
+      const p = shell.ppm * shell.depth / (shell.depth + star.z)
       star.history[index] = star.x * p
       star.history[index + 1] = star.y * p
     }
