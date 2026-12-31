@@ -127,7 +127,7 @@
   margin: 0 12px 0 8px;
 }
 
-.controls button, .shell {
+.actions > button, .shell {
   position: relative;
   display: grid;
   place-items: center;
@@ -177,19 +177,19 @@
   filter: drop-shadow(0 0 6px #af83ff70);
 }
 
-.controls button {
+.actions > button {
   width: 40px;
   height: 40px;
   border-radius: 50%;
 }
 
-.controls .play {
+.actions > .play {
   background: var(--lavender);
   color: #160f29;
   margin-right: 5px;
 }
 
-.controls button::after, .controls [role="status"] {
+.actions > button::after, .controls [role="status"] {
   position: absolute;
   top: calc(100% + 8px);
   padding: 6px 11px;
@@ -201,31 +201,31 @@
   pointer-events: none;
 }
 
-.controls button::after {
+.actions > button::after {
   content: attr(aria-label);
   opacity: 0;
   transition: opacity 150ms;
 }
 
-.controls [role="status"], .controls button:last-child::after {
+.controls [role="status"], .actions > button:last-child::after {
   right: -8px;
 }
 
-.controls button:has([role="status"])::after {
+.actions > button:has([role="status"])::after {
   display: none;
 }
 
 @media (hover: hover) {
-  .shell:not(:has(:checked)):hover, .controls button:hover { background: #ffffff14; }
-  .controls .play:hover { background: #d4bdff; }
+  .shell:not(:has(:checked)):hover, .actions > button:hover { background: #ffffff14; }
+  .actions > .play:hover { background: #d4bdff; }
   .shell:hover .shell-icon { transform: scale(1.1); }
-  .controls button:hover::after { opacity: 1; transition-delay: 450ms; }
+  .actions > button:hover::after { opacity: 1; transition-delay: 450ms; }
 }
 
-.controls button:active, .shell:active { transform: scale(.95); }
-.controls button:focus-visible::after { opacity: 1; }
+.actions > button:active, .shell:active { transform: scale(.95); }
+.actions > button:focus-visible::after { opacity: 1; }
 
-.shell:has(:focus-visible), .controls button:focus-visible, .map-credit:focus-visible {
+.shell:has(:focus-visible), .actions > button:focus-visible, .map-credit:focus-visible {
   outline: 2px solid #eee7ff;
   outline-offset: 2px;
 }
@@ -246,9 +246,9 @@
 
 .controls, .map-credit { transition: opacity 220ms; }
 
-[data-idle="true"] .stage { cursor: none; }
+[data-idle="true"]:not(:has(.autoplay:not([hidden]))) .stage { cursor: none; }
 
-[data-idle="true"] :is(.controls, .brand, .map-credit) {
+[data-idle="true"]:not(:has(.autoplay:not([hidden]))) :is(.controls, .brand, .map-credit) {
   pointer-events: none;
   opacity: 0;
   transition: opacity 850ms ease;
@@ -298,13 +298,22 @@
   .actions, .picker { gap: 0; }
   .actions { padding: 0; }
   .actions::before { margin: 0 clamp(3px, 1.4vw, 8px); height: 20px; }
-  .controls button { width: 34px; height: 34px; }
-  .controls .play { margin-right: 1px; }
+  .actions > button { width: 34px; height: 34px; }
+  .actions > .play { margin-right: 1px; }
 }
 
 @media (max-width: 720px) {
   [data-started="true"] .controls {
     max-width: calc(100% - var(--logo-corner-width) - 2 * var(--gutter) - 12px);
+  }
+}
+
+@media (max-width: 410px) {
+  [data-started="true"] .brand { display: none; }
+  [data-started="true"] .controls {
+    max-width: none;
+    right: 50%;
+    transform: translateX(50%);
   }
 }
 
