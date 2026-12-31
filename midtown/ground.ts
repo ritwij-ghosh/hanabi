@@ -60,30 +60,16 @@ export function streets(
     const highway = kind === 3
     const length = Math.hypot(b[0] - a[0], b[1] - a[1])
     const size = Math.max(0.4, (a[1] - horizon) / depth)
-    const count = Math.ceil(length / (highway ? 7 : 11))
+    const count = Math.ceil(length / (highway ? 10 : 13))
     line(ctx, a, b, '#221f2a', size * (highway ? 10 : 4))
-    line(ctx, a, b, highway ? '#ff8342aa' : '#ffaf5f66', size * (highway ? 1.8 : 0.65))
+    line(ctx, a, b, highway ? '#ff853588' : '#ffaf5f55', size * (highway ? 1.8 : 0.65))
     for (let j = 0; j < count; j++) {
       const t = (j + hash(x + j)) / count
       const px = a[0] + (b[0] - a[0]) * t
       const py = a[1] + (b[1] - a[1]) * t
       const hot = hash(x + 2 * y + j) > 0.64
-      if (highway && hash(y + j) > 0.16) {
-        const offset = 1.6 * size
-        const end: Point = [px + (b[0] - a[0]) / count, py + (b[1] - a[1]) / count + offset]
-        const tails = b[0] < a[0]
-        line(ctx, [px, py + offset], end, tails ? '#ff3421' : '#ffe0aa', 1.13 * size)
-        if (hot)
-          line(
-            ctx,
-            [px, py - offset],
-            [end[0], end[1] - 2 * offset],
-            tails ? '#ff6329' : '#fff9ea',
-            0.86 * size,
-          )
-      }
       if (hot || !highway) {
-        halo(ctx, px, py, (hot ? 17 : 7) * size, hot ? '#ff7c2b' : '#ffad4d', hot ? 0.6 : 0.4)
+        halo(ctx, px, py, (hot ? 17 : 7) * size, hot ? '#ff7c2b' : '#ffad4d', hot ? 0.64 : 0.36)
         ctx.fillStyle = hot ? '#fff9de' : '#ffb85d'
         ctx.fillRect(px - size, py - 0.7 * size, 2 * size, 1.4 * size)
       }
