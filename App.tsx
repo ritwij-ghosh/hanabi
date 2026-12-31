@@ -93,10 +93,16 @@ function App() {
       getDebug: () => showRef.current?.getDebugState() ?? null,
     }
 
+    // Touch pointerdown can launch before the browser grants audio. Retry
+    // on release (including WebKit touchend) without launching a second shell.
+    const unlock = () => show.unlockAudio()
+    const gestures = ['pointerup', 'touchend', 'click', 'keydown']
+    for (const event of gestures) window.addEventListener(event, unlock, { capture: true, passive: true })
     const onResize = () => show.resize()
     window.addEventListener('resize', onResize)
 
     return () => {
+      for (const event of gestures) window.removeEventListener(event, unlock, true)
       window.removeEventListener('resize', onResize)
       show.stop()
       showRef.current = null

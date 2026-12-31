@@ -51,13 +51,14 @@ export interface Backdrop {
   id: string
   name: string
   skylineRatio: number
+  // Return false while the cached backdrop is still being built.
   draw: (
     ctx: CanvasRenderingContext2D,
     width: number,
     height: number,
     time: number,
     lights?: readonly BurstLight[],
-  ) => void
+  ) => boolean | void
 }
 
 export interface ShowDebugState {

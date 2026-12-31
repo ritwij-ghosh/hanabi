@@ -24,7 +24,9 @@ function canopy(seed: number) {
   return ctx.canvas
 }
 
-export function streets(
+let leaves: HTMLCanvasElement[] | undefined
+
+export function* streets(
   ctx: Context,
   width: number,
   height: number,
@@ -47,8 +49,12 @@ export function streets(
     ctx.fillStyle = i % 5 ? '#fdb16d7a' : '#f7edcbbe'
     ctx.fillRect(x, y, (0.4 + hash(7 * i + 905)) * (0.6 + t), 0.45 + t * 0.6)
   }
-  const leaves = [canopy(102), canopy(761), canopy(4651)]
+  yield
+  leaves ??= [canopy(102), canopy(761), canopy(4651)]
+  yield
+  let index = 0
   for (const [kind, x, y, u, v] of map.roads) {
+    if (++index % 100 === 0) yield
     const a = project([x, y], 0)
     const b = project([u, v], 0)
     if (

@@ -1,3 +1,5 @@
+import spark from './favicon.svg?inline'
+
 export function Wordmark() {
   return (
     <svg className="wordmark" viewBox="0 0 364 110" aria-hidden="true">
@@ -7,7 +9,7 @@ export function Wordmark() {
         <ellipse cx="225" cy="72.5" rx="23" ry="24.5" />
         <ellipse cx="293" cy="72.5" rx="23" ry="24.5" />
       </g>
-      <image className="spark" href="/favicon.svg" x="313" y="-1" width="48" height="48" />
+      <image className="spark" href={spark} x="313" y="-1" width="48" height="48" />
     </svg>
   )
 }

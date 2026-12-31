@@ -1,5 +1,7 @@
 import { rand } from './math'
-import { burstPaths, soundPath } from './midtown/acoustics'
+import { soundPath } from './midtown/soundPath'
+import { panorama } from './midtown/camera'
+import { midtown } from './midtown/load'
 import type { FireworkType, Vec2 } from './types'
 
 type Report = FireworkType['burstSound']
@@ -48,9 +50,9 @@ function sparks(data: Float32Array, willow: boolean): void {
   }
 }
 
-function synthesize(ctx: AudioContext, kind: Sound): AudioBuffer {
+function synthesize(kind: Sound): AudioBuffer {
   const duration = { lift: 0.52, fuse: 1, boom: 2.3, crackle: 2.4, willow: 3.6 }[kind]
-  const buffer = ctx.createBuffer(1, Math.ceil(RATE * duration), RATE)
+  const buffer = new AudioBuffer({ numberOfChannels: 1, length: Math.ceil(RATE * duration), sampleRate: RATE })
   const data = buffer.getChannelData(0)
   if (kind === 'fuse') {
     let low = 0, high = 0, resonant = 0, velocity = 0
@@ -80,33 +82,63 @@ export class ShowAudio {
   private master: GainNode | null = null
   private samples = new Map<Sound, AudioBuffer>()
   private active = new Set<AudioBufferSourceNode>()
+  private pending?: { time: number, play: (elapsed: number, ctx: AudioContext) => void }
   private warmup = 0
+  private queue: (Sound | 'device')[] = []
+  private activated = false
+  private standby = 0
   muted = false
 
-  // Device discovery can block the first launch. Prepare a silent graph
-  // after first paint but leave playback suspended until a user gesture.
+  // Precompute one buffer per idle slice without needing an output device.
   prepare(): void {
-    if (this.muted || this.context || typeof AudioContext === 'undefined') return
-    const warm = () => {
-      if (this.context || this.muted) return
-      try {
-        const ctx = this.open()
-        if (ctx.state === 'running') void ctx.suspend()
-        this.sample(ctx, 'lift')
-        this.sample(ctx, 'fuse')
-      } catch {
-        // Some devices only allow opening the graph inside a gesture.
-      }
+    if (this.muted || typeof AudioContext === 'undefined') return
+    const sounds: typeof this.queue = ['lift', 'fuse', 'device', 'boom', 'crackle', 'willow']
+    this.queue = sounds.filter(kind => kind === 'device' ? !this.context : !this.samples.has(kind))
+    this.warm()
+  }
+
+  private warm(): void {
+    if (!this.queue.length || this.warmup) return
+    const next = () => {
+      this.warmup = 0
+      if (this.muted) return
+      const kind = this.queue.shift()
+      if (kind === 'device') this.prepareDevice()
+      else if (kind) this.sample(kind)
+      this.warm()
     }
     this.warmup = window.requestIdleCallback
-      ? window.requestIdleCallback(warm, { timeout: 500 })
-      : window.setTimeout(warm, 100)
+      ? window.requestIdleCallback(next, { timeout: 150 })
+      : window.setTimeout(next, 24)
+  }
+
+  private prepareDevice(): void {
+    if (this.context || this.activated) return
+    try {
+      const ctx = this.open()
+      if (ctx.state === 'running') {
+        // Don't immediately suspend a ready device just as the first tap
+        // arrives. Park it if the visitor stays on the intro.
+        this.standby = window.setTimeout(() => {
+          if (this.activated || this.context !== ctx || ctx.state !== 'running') return
+          void ctx.suspend().then(() => {
+            if (this.context === ctx && this.activated) this.unlock()
+          }).catch(() => {})
+        }, 10000)
+      }
+    } catch {
+      // Gesture-only devices can still use the prepared buffers.
+    }
   }
 
   setMuted(muted: boolean): void {
     if (this.muted === muted) return
     this.muted = muted
-    if (!muted) void this.unlock().catch(() => { /* Retry on the next launch. */ })
+    if (muted) this.pending = undefined
+    else {
+      this.unlock()
+      this.prepare()
+    }
     if (!this.context || !this.master) return
     const now = this.context.currentTime
     this.master.gain.setTargetAtTime(muted ? 0 : 1, now, 0.003)
@@ -115,15 +147,39 @@ export class ShowAudio {
     }
   }
 
-  async unlock(): Promise<void> {
+  // Call resume synchronously in the gesture. A blocked resume can stay
+  // pending indefinitely, so it must never gate a subsequent touchend.
+  unlock(): void {
     if (this.muted || typeof AudioContext === 'undefined') return
-    const ctx = this.context ?? this.open()
-    if (ctx.state === 'suspended') await ctx.resume()
+    this.activated = true
+    try {
+      if (this.context?.state === 'closed') this.active.clear()
+      const ctx = !this.context || this.context.state === 'closed' ? this.open() : this.context
+      if (ctx.state === 'running') this.flush()
+      else void ctx.resume().then(() => this.flush()).catch(() => { /* Retry on the next gesture. */ })
+    } catch {
+      // Some devices refuse even the constructor before touch release.
+    }
+  }
+
+  visibilityChanged(hidden: boolean): void {
+    if (hidden) {
+      this.pending = undefined
+      for (const source of this.active) source.stop()
+    } else if (this.activated) {
+      this.unlock()
+    }
+  }
+
+  private flush(): void {
+    if (this.muted || this.context?.state !== 'running' || !this.pending) return
+    const { time, play } = this.pending
+    this.pending = undefined
+    play((performance.now() - time) / 1000, this.context)
   }
 
   private open(): AudioContext {
     const ctx = new AudioContext({ latencyHint: 'interactive' })
-    this.context = ctx
     const limiter = ctx.createDynamicsCompressor()
     limiter.threshold.value = -9
     limiter.knee.value = 5
@@ -133,53 +189,70 @@ export class ShowAudio {
     this.master = ctx.createGain()
     limiter.connect(this.master).connect(ctx.destination)
     this.limiter = limiter
+    this.context = ctx
+    ctx.onstatechange = () => this.flush()
 
     return ctx
   }
 
   launch(pan: number, flight: number, kind: Report, depth: number): void {
-    if (this.muted) return
-    void this.unlock().then(() => {
-      // Keep the input cue immediate, but give the ascent the same distance colouring.
+    if (this.muted || typeof AudioContext === 'undefined') return
+    // Prioritize the selected report even if the user taps before idle time.
+    if (!this.samples.has(kind)) {
+      this.queue = [kind, ...this.queue.filter(item => item !== kind)]
+      this.warm()
+    }
+    // Only the most recent cue can survive a blocked device. Never replay
+    // a backlog of launches when the browser eventually grants audio.
+    const play = (elapsed: number) => {
+      if (elapsed >= flight) return
       const { gain, cutoff } = soundPath(depth, pan)
       this.play('lift', pan, 0.49 * gain, rand(0.88, 1.14), cutoff)
-      this.play('fuse', pan, 0.085 * gain, 1 / Math.max(flight, 0.1), cutoff)
-      // Render the longer report once during flight, outside the input and break frames.
-      const ctx = this.context
-      if (ctx && !this.samples.has(kind)) {
-        window.setTimeout(() => {
-          if (ctx === this.context) this.sample(ctx, kind)
-        }, 80)
-      }
-    }).catch(() => { /* A blocked audio device must not prevent a launch. */ })
+      this.play('fuse', pan, 0.085 * gain, 1 / Math.max(flight - elapsed, 0.1), cutoff)
+    }
+    this.pending = { time: performance.now(), play }
+    this.unlock()
   }
 
   burst(kind: Report, origin: Vec2, depth: number, width: number, height: number): void {
-    const ctx = this.context
-    if (this.muted || !ctx || ctx.state !== 'running') return
-    // One audio-clock origin and one recording for the direct sound and
-    // all its reflections. No timers or animation frames after the flash.
-    const flash = ctx.currentTime
-    const rate = rand(0.92, 1.07)
-    const volume = kind === 'willow' ? 0.62 : 0.82
-    for (const path of burstPaths(origin, depth, width, height)) {
-      this.play(kind, path.pan, volume * path.gain, rate, path.cutoff, flash + path.delay)
+    if (this.muted || typeof AudioContext === 'undefined') return
+    const play = (elapsed: number, ctx: AudioContext) => {
+      const flash = ctx.currentTime - elapsed
+      const rate = rand(0.92, 1.07)
+      const volume = kind === 'willow' ? 0.62 : 0.82
+      // On a slow connection the direct report is independent of the map.
+      const paths = midtown?.burstPaths(origin, depth, width, height) ??
+        [soundPath(depth, Math.sin((origin.x - width / 2) / panorama(width, height).focal))]
+      if (elapsed > paths[0].delay) return
+      for (const path of paths) {
+        this.play(kind, path.pan, volume * path.gain, rate, path.cutoff, flash + path.delay)
+      }
     }
+    this.pending = { time: performance.now(), play }
+    this.flush()
   }
 
   close(): void {
     if (window.cancelIdleCallback) window.cancelIdleCallback(this.warmup)
     else window.clearTimeout(this.warmup)
-    void this.context?.close()
+    window.clearTimeout(this.standby)
+    this.warmup = 0
+    this.queue = []
+    this.activated = false
+    this.pending = undefined
+    if (this.context) {
+      this.context.onstatechange = null
+      if (this.context.state !== 'closed') void this.context.close().catch(() => {})
+    }
     this.context = this.master = this.limiter = null
     this.samples.clear()
     this.active.clear()
   }
 
-  private sample(ctx: AudioContext, kind: Sound): AudioBuffer {
+  private sample(kind: Sound): AudioBuffer {
     let sample = this.samples.get(kind)
     if (!sample) {
-      sample = synthesize(ctx, kind)
+      sample = synthesize(kind)
       this.samples.set(kind, sample)
     }
     return sample
@@ -189,7 +262,7 @@ export class ShowAudio {
     const ctx = this.context
     if (this.muted || !ctx || ctx.state !== 'running' || !this.limiter) return
     const source = ctx.createBufferSource()
-    source.buffer = this.sample(ctx, kind)
+    source.buffer = this.sample(kind)
     source.playbackRate.value = rate
     const panner = ctx.createStereoPanner()
     panner.pan.value = pan

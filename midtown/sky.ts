@@ -32,6 +32,20 @@ function moon(ctx: Context, x: number, y: number, r: number) {
   ctx.restore()
 }
 
+let grain: HTMLCanvasElement | undefined
+
+function dither() {
+  const ctx = surface(192, 192)
+  const image = ctx.createImageData(192, 192)
+  const pixels = image.data
+  for (let i = 0; i < pixels.length; i += 4) {
+    pixels[i] = pixels[i + 1] = pixels[i + 2] = hash(i) > 0.5 ? 255 : 0
+    pixels[i + 3] = Math.floor(5 * hash(i + 1))
+  }
+  ctx.putImageData(image, 0, 0)
+  return ctx.canvas
+}
+
 export function sky(width: number, height: number, horizon: number, dpr: number) {
   const ctx = surface(width * dpr, height * dpr)
   ctx.scale(dpr, dpr)
@@ -76,14 +90,8 @@ export function sky(width: number, height: number, horizon: number, dpr: number)
   )
 
   // Dither the dark sky to avoid visible bands on low-contrast displays.
-  const grain = surface(192, 192)
-  const image = grain.createImageData(192, 192)
-  for (let i = 0; i < image.data.length; i += 4) {
-    const value = hash(i) > 0.5 ? 255 : 0
-    image.data.set([value, value, value, Math.floor(5 * hash(i + 1))], i)
-  }
-  grain.putImageData(image, 0, 0)
-  ctx.fillStyle = ctx.createPattern(grain.canvas, 'repeat')!
+  grain ??= dither()
+  ctx.fillStyle = ctx.createPattern(grain, 'repeat')!
   ctx.fillRect(0, 0, width, height)
   return ctx.canvas
 }

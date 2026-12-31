@@ -5,12 +5,10 @@ import { clamp, hash } from '../math'
 import { tower, facade } from './facade'
 import { surface, line, polygon, halo, type Context, type Point } from './paint'
 import map from './map.json'
+import { eye, eyeHeight, cameraBearing, distance, bearing, panorama } from './camera'
 
-export const eye: Point = [-730, 175] // Georgia Tech, local east/north metres from 33.78, -84.39
-export const eyeHeight = 94
-export const cameraBearing = (-14 * Math.PI) / 180
-const distance = ([x, y]: Point) => Math.hypot(x - eye[0], y - eye[1])
-const bearing = ([x, y]: Point) => Math.atan2(y - eye[1], x - eye[0])
+export { panorama } from './camera'
+
 const midpoint = (a: Point, b: Point): Point => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
 
 type Project = (p: Point, z: number) => Point
@@ -144,8 +142,8 @@ function crown(ctx: Context, b: Building, project: Project, base: number, scale:
   beacon(ctx, project(center, h + (id === tower.truist ? 10 : 0)), Math.max(0.6, scale))
 }
 
-function drawBuilding(
-  ctx: Context,
+function projectBuilding(
+  viewportWidth: number,
   b: Building,
   project: Project,
   focal: number,
@@ -168,91 +166,87 @@ function drawBuilding(
   const base = h - roof
   const lean = id === tower.ncrNorth ? 11 : id === tower.ncrSouth ? -7 : 0
   const upper = ([x, y]: Point) => project([x, y + lean], base)
-  for (const { a, b, i } of sides) {
+  const walls = sides.flatMap(({ a, b, i }) => {
     const p = upper(a),
       q = upper(b)
     const s = project(a, 0),
       t = project(b, 0)
     const width = q[0] - p[0]
-    if (width <= 0) continue
+    if (width <= 0 || Math.max(q[0], t[0]) < -2 || Math.min(p[0], s[0]) > viewportWidth + 2) return []
     const length = Math.hypot(a[0] - b[0], a[1] - b[1])
-    lighting.add([p, q, t, s], midpoint(a, b), base / 2, (b[1] - a[1]) / length, (a[0] - b[0]) / length, 0)
+    const face = lighting.add([p, q, t, s], midpoint(a, b), base / 2, (b[1] - a[1]) / length, (a[0] - b[0]) / length, 0)
     const shade = Math.abs(b[0] - a[0]) / length
-    polygon(ctx, [p, q, t, s], shade > 0.65 ? '#080d1c' : '#152137')
-    if (width > 0.65) {
-      ctx.save()
-      ctx.clip()
-      // A local tangent plane carries the glazing between the projected corners.
-      ctx.transform(
-        width / length,
-        (q[1] - p[1]) / length,
-        (s[0] - p[0]) / base,
-        Math.max(s[1] - p[1], t[1] - q[1]) / base,
-        p[0],
-        p[1],
-      )
-      facade(ctx, id, i, length, base, floors, !!residential, shade)
-      ctx.restore()
-    }
-    if (depth > 1150)
-      polygon(ctx, [p, q, t, s], `rgba(98,110,154,${Math.min(0.33, (depth - 1150) / 5500)})`)
-    line(ctx, p, q, id === tower.pencil ? '#ffc565' : '#aecfff80', Math.min(1.5, scale * 0.8))
-    if (id === tower.pencil || id === tower.atlantic) {
-      line(ctx, p, s, '#ffb25761', scale * 1.2)
-      line(ctx, p, [p[0], p[1] + scale * 24], '#ffb34dbb', scale * 1.8)
-    }
-  }
-  if (base < eyeHeight) {
-    lighting.add(ring.map(upper), center, base)
-    polygon(ctx, ring.map(upper), '#161d2a')
-    ctx.save()
-    ctx.clip()
-    const [x, y] = upper(center)
-    // Mechanical equipment and ridged roofing catch glancing light.
-    if (scale > 0.8) {
-      for (let j = 0; j < 100; j++) {
-        const u = (hash(j + id) - 0.5) * 80 * scale
-        const v = (hash(2 * j + id) - 0.5) * 14 * scale
-        ctx.fillStyle = j % 3 ? '#67748d22' : '#070a1166'
-        ctx.fillRect(x + u, y + v, 4 * scale, 0.6 * scale)
+    return [{ p, q, s, t, face, i, length, width, shade }]
+  })
+  const outline = base < eyeHeight ? ring.map(upper) : null
+  const roofFace = outline ? lighting.add(outline, center, base) : 0
+
+  // Use the lighting visibility pass to skip individual windows on walls
+  // hidden by nearer buildings. Keep silhouettes and roof details in order.
+  return (ctx: Context) => {
+    for (const { p, q, s, t, face, i, length, width, shade } of walls) {
+      polygon(ctx, [p, q, t, s], shade > 0.65 ? '#080d1c' : '#152137')
+      if (width > 0.65 && lighting.visible.has(face)) {
+        ctx.save()
+        ctx.clip()
+        // A local tangent plane carries the glazing between the projected corners.
+        ctx.transform(
+          width / length,
+          (q[1] - p[1]) / length,
+          (s[0] - p[0]) / base,
+          Math.max(s[1] - p[1], t[1] - q[1]) / base,
+          p[0],
+          p[1],
+        )
+        facade(ctx, id, i, length, base, floors, !!residential, shade)
+        ctx.restore()
+      }
+      if (depth > 1150)
+        polygon(ctx, [p, q, t, s], `rgba(98,110,154,${Math.min(0.33, (depth - 1150) / 5500)})`)
+      line(ctx, p, q, id === tower.pencil ? '#ffc565' : '#aecfff80', Math.min(1.5, scale * 0.8))
+      if (id === tower.pencil || id === tower.atlantic) {
+        line(ctx, p, s, '#ffb25761', scale * 1.2)
+        line(ctx, p, [p[0], p[1] + scale * 24], '#ffb34dbb', scale * 1.8)
       }
     }
-    ctx.restore()
-    for (let j = 0; j < 5; j++) {
-      const left = x + (hash(id + j) - 0.5) * 14 * scale
-      const top = y - 2 * scale
-      ctx.fillStyle = '#080e16'
-      ctx.fillRect(left, top, 4 * scale, 2.8 * scale)
-      ctx.fillStyle = '#525668'
-      ctx.fillRect(left, top, 4 * scale, 0.6 * scale)
+    if (outline) {
+      polygon(ctx, outline, '#161d2a')
+      ctx.save()
+      ctx.clip()
+      const [x, y] = upper(center)
+      // Mechanical equipment and ridged roofing catch glancing light.
+      if (scale > 0.8 && lighting.visible.has(roofFace)) {
+        for (let j = 0; j < 100; j++) {
+          const u = (hash(j + id) - 0.5) * 80 * scale
+          const v = (hash(2 * j + id) - 0.5) * 14 * scale
+          ctx.fillStyle = j % 3 ? '#67748d22' : '#070a1166'
+          ctx.fillRect(x + u, y + v, 4 * scale, 0.6 * scale)
+        }
+      }
+      ctx.restore()
+      for (let j = 0; j < 5; j++) {
+        const left = x + (hash(id + j) - 0.5) * 14 * scale
+        const top = y - 2 * scale
+        ctx.fillStyle = '#080e16'
+        ctx.fillRect(left, top, 4 * scale, 2.8 * scale)
+        ctx.fillStyle = '#525668'
+        ctx.fillRect(left, top, 4 * scale, 0.6 * scale)
+      }
     }
-  }
-  if (roof) crown(ctx, b, project, base, scale)
-  else if (h > 72) {
-    const p = upper(center)
-    if (id !== tower.google && id !== tower.ncrNorth) {
-      ctx.fillStyle = '#131c2e'
-      ctx.fillRect(p[0] - 8 * scale, p[1] - 3 * scale, 16 * scale, 4 * scale)
-      line(ctx, [p[0] - 8 * scale, p[1] - 3 * scale], [p[0] + 8 * scale, p[1] - 3 * scale], '#93accc', 0.55)
+    if (roof) crown(ctx, b, project, base, scale)
+    else if (h > 72) {
+      const p = upper(center)
+      if (id !== tower.google && id !== tower.ncrNorth) {
+        ctx.fillStyle = '#131c2e'
+        ctx.fillRect(p[0] - 8 * scale, p[1] - 3 * scale, 16 * scale, 4 * scale)
+        line(ctx, [p[0] - 8 * scale, p[1] - 3 * scale], [p[0] + 8 * scale, p[1] - 3 * scale], '#93accc', 0.55)
+      }
+      if (id % 3 || h > 110) beacon(ctx, upper(ring[0]), Math.min(1, scale))
     }
-    if (id % 3 || h > 110) beacon(ctx, upper(ring[0]), Math.min(1, scale))
   }
 }
 
-export function panorama(width: number, height: number) {
-  // A level cylindrical panorama keeps verticals straight across the wide view.
-  const fov = (111 * Math.PI) / 180
-  const focal = width / fov
-  const vertical = Math.min(Math.max(focal * 1.17, Math.min(focal * 1.8, height * 0.8)), height * 0.98)
-  const horizon = height - Math.min(height * 0.184, vertical * 0.24)
-  const project: Project = (p, z) => [
-    width * 0.5 - (bearing(p) - cameraBearing) * focal,
-    horizon + ((eyeHeight - z) * vertical) / distance(p),
-  ]
-  return { focal, horizon, project, vertical }
-}
-
-export function city(width: number, height: number, dpr: number) {
+export function* city(width: number, height: number, dpr: number) {
   const { focal, horizon, project, vertical } = panorama(width, height)
   const top = Math.floor(height * 0.61)
   const lighting = receivers(width, height, top, eye, ({ x, y, depth }) => {
@@ -272,16 +266,25 @@ export function city(width: number, height: number, dpr: number) {
   const road = surface(width * density, (height - roadTop) * density)
   road.scale(density, density)
   road.translate(0, -roadTop)
-  streets(road, width, height, horizon, project)
+  yield* streets(road, width, height, horizon, project)
+  yield
   const drive = traffic(width, height, horizon, project)
   function drawRoads(target: Context, time: number) {
     target.drawImage(road.canvas, 0, roadTop, width, height - roadTop)
     drive(target, time)
   }
+  const buildings = []
   for (const b of blocks) {
     const [x, y] = project(b.center, b.h)
     if (x < -160 || x > width + 160 || y > height + 50) continue
-    drawBuilding(ctx, b, project, focal, lighting)
+    buildings.push(projectBuilding(width, b, project, focal, lighting))
+    yield
+  }
+  const illuminate = lighting.bake()
+  yield
+  for (const paint of buildings) {
+    paint(ctx)
+    yield
   }
   // Optical scatter from bright windows and lamps, composited once per resize.
   const bloom = surface(ctx.canvas.width / 3, ctx.canvas.height / 3)
@@ -300,5 +303,5 @@ export function city(width: number, height: number, dpr: number) {
     ctx.globalAlpha = radius === 2 ? 0.31 : 0.17
     ctx.drawImage(bloom.canvas, 0, top, width, height - top)
   }
-  return { image: ctx.canvas, top, horizon, drawRoads, illuminate: lighting.bake() }
+  return { image: ctx.canvas, top, drawRoads, illuminate }
 }

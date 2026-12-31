@@ -7,25 +7,44 @@ import { clamp, hash } from '../math'
 
 // Wind and Brownian diffusion come from the same air field as shell smoke.
 // Fractional Brownian noise adds structure at scales below each parcel.
-function vapour(seed: number) {
+function* vapour(seed: number) {
   const canvas = document.createElement('canvas')
   canvas.width = 512
   canvas.height = 192
   const ctx = canvas.getContext('2d')!
   const image = ctx.createImageData(canvas.width, canvas.height)
-  const noise = Float32Array.from({ length: 65536 }, (_, i) => hash(i + seed) - 0.5)
-  const smooth = (t: number) => t * t * (3 - 2 * t)
+  const noise = new Float32Array(65536)
+  for (let i = 0; i < noise.length; i++) noise[i] = hash(i + seed) - 0.5
+
+  // Accumulate one octave at a time. Every row shares the same horizontal
+  // interpolation weights, and the finest octave lands exactly on the grid.
+  const field = new Float32Array(canvas.width * canvas.height)
+  for (let s = 64; s >= 1; s /= 2) {
+    yield
+    const amplitude = Math.sqrt(s / 64)
+    const weights = new Float32Array(s)
+    for (let i = 0; i < s; i++) {
+      const t = i / s
+      weights[i] = t * t * (3 - 2 * t)
+    }
+    for (let y = 0; y < canvas.height; y++) {
+      const row = 521 * Math.floor(y / s)
+      const v = weights[y % s]
+      let k = y * canvas.width
+      if (s === 1) {
+        for (let x = 0; x < canvas.width; x++) field[k++] += noise[(row + x) & 65535] * amplitude
+        continue
+      }
+      for (let i = row; i < row + canvas.width / s; i++) {
+        const a = noise[i] * (1 - v) + noise[i + 521] * v
+        const b = noise[i + 1] * (1 - v) + noise[i + 522] * v
+        for (let j = 0; j < s; j++) field[k++] += (a + (b - a) * weights[j]) * amplitude
+      }
+    }
+  }
   for (let y = 0; y < canvas.height; y++) {
     for (let x = 0; x < canvas.width; x++) {
-      let value = 0
-      for (let s = 64; s >= 1; s /= 2) {
-        const index = Math.floor(x / s) + 521 * Math.floor(y / s)
-        const u = smooth((x / s) % 1)
-        const v = smooth((y / s) % 1)
-        const a = noise[index & 65535] * (1 - u) + noise[(index + 1) & 65535] * u
-        const b = noise[(index + 521) & 65535] * (1 - u) + noise[(index + 522) & 65535] * u
-        value += (a * (1 - v) + b * v) * Math.sqrt(s / 64)
-      }
+      const value = field[y * canvas.width + x]
       const k = (y * canvas.width + x) * 4
       const r = ((x - 256) / 256) ** 2 + ((y - 96) / 96) ** 2
       const density = clamp(0.42 + value - r * 0.6, 0, 1) * Math.max(0, 1 - r)
@@ -39,7 +58,8 @@ function vapour(seed: number) {
   return canvas
 }
 
-let textures: HTMLCanvasElement[] | undefined
+const textures: HTMLCanvasElement[] = []
+const seeds = [11, 5863, 35177]
 
 // Accumulate incident light at low resolution and mask it by the same
 // drifting density textures as the unlit clouds. Clear sky stays transparent.
@@ -93,9 +113,16 @@ function cloudLighting(width: number, height: number) {
   return { draw, mask, resolution }
 }
 
-export function clouds(width: number, height: number) {
+export function* prepareClouds(width: number, height: number) {
+  while (textures.length < seeds.length) {
+    textures.push(yield* vapour(seeds[textures.length]))
+    yield
+  }
+  return clouds(width, height)
+}
+
+function clouds(width: number, height: number) {
   const lighting = cloudLighting(width, height)
-  textures ??= [vapour(11), vapour(5863), vapour(35177)]
   const layers = Array.from({ length: 27 }, (_, i) => {
     const low = i >= 14
     const w = Math.max(width, height) * (0.28 + hash(307 + i) * 0.44)
@@ -103,7 +130,7 @@ export function clouds(width: number, height: number) {
     const y = height * (low ? 0.65 + 0.16 * hash(46 + i) : 0.18 + 0.47 * hash(83 + i))
     return {
       parcel: createAirParcel(hash(172 + i) * (width + w) - w / 2, y, 18100 + i),
-      texture: textures![i % 3],
+      texture: textures[i % textures.length],
       w,
       h,
       y,

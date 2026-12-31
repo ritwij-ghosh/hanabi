@@ -1,8 +1,7 @@
 import type { Vec2 } from '../types'
-import { blocks, cameraBearing, eye, eyeHeight, panorama } from './city'
-
-const SOUND_SPEED = 343 // m/s in air at about 20 °C
-const REFERENCE_RANGE = 210
+import { blocks } from './city'
+import { cameraBearing, eye, eyeHeight, panorama } from './camera'
+import { REFERENCE_RANGE, soundPath } from './soundPath'
 
 // Cache the roof and wall centres in listener-relative metres. Each patch
 // scatters sound in proportion to its projected area at both ends of the path.
@@ -31,18 +30,6 @@ const reflectors = blocks.filter(b => b.depth < 900).flatMap(b => {
   }
   return surfaces.filter(s => s.weight > 0.08)
 })
-
-export function soundPath(distance: number, pan: number, reflection = 1) {
-  // Pressure falls as 1/r. Approximate air absorption with a progressively
-  // darker low-pass, with extra high-frequency loss at a reflecting surface.
-  const ratio = REFERENCE_RANGE / distance
-  return {
-    delay: distance / SOUND_SPEED,
-    pan,
-    gain: ratio * reflection,
-    cutoff: Math.max(650, 9800 * ratio * ratio) * (reflection < 1 ? 0.68 : 1),
-  }
-}
 
 export function burstPaths(origin: Vec2, depth: number, width: number, height: number) {
   const { focal, horizon, vertical } = panorama(width, height)

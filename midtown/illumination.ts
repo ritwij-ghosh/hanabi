@@ -26,6 +26,7 @@ export function receivers(
   const h = Math.ceil((height - top) * scale)
   const faces: Face[] = []
   const ids = new Uint16Array(w * h)
+  const visible = new Set<number>()
 
   function add(points: Point[], center: Point, z: number, nx = 0, ny = 0, nz = 1) {
     const xs = points.map((p) => p[0] * scale)
@@ -34,7 +35,7 @@ export function receivers(
       right = Math.max(...xs)
     const low = Math.min(...ys),
       high = Math.max(...ys)
-    if (right < 0 || left >= w || high < 0 || low >= h) return
+    if (right < 0 || left >= w || high < 0 || low >= h) return 0
     const id = faces.push({
       x: center[0] - eye[0],
       y: center[1] - eye[1],
@@ -60,6 +61,7 @@ export function receivers(
         if (b > a) ids.fill(id, row * w + a, row * w + b)
       }
     }
+    return id
   }
 
   function bake() {
@@ -67,7 +69,6 @@ export function receivers(
     const frame = layer.createImageData(w, h)
     const pixels = frame.data
     const rgb = new Float32Array((faces.length + 1) * 3)
-    const visible = new Set<number>()
     const indices = new Uint32Array(w * h)
     let count = 0
     for (let i = 0; i < ids.length; i++) {
@@ -122,5 +123,5 @@ export function receivers(
       ctx.restore()
     }
   }
-  return { add, bake }
+  return { add, bake, visible }
 }

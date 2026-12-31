@@ -34,6 +34,9 @@ export class FireworksShow {
   private accumulator = 0
   private raf = 0
   private lastTime = 0
+  private lastDraw = -Infinity
+  private backdropReady = false
+  private readonly onVisibility = () => this.audio.visibilityChanged(document.hidden)
   private running = false
   private width = 0
   private height = 0
@@ -42,7 +45,7 @@ export class FireworksShow {
   private lastBurst: ShowDebugState['lastBurst'] = null
 
   constructor(canvas: HTMLCanvasElement, options: ShowOptions) {
-    const ctx = canvas.getContext('2d')
+    const ctx = canvas.getContext('2d', { alpha: false })
     if (!ctx) {
       throw new Error('Canvas 2D context is unavailable')
     }
@@ -57,7 +60,9 @@ export class FireworksShow {
   start(): void {
     if (this.running) return
     this.running = true
+    document.addEventListener('visibilitychange', this.onVisibility)
     this.audio.prepare()
+    this.backdropReady = false
     this.lastTime = performance.now()
     const tick = (now: number) => {
       if (!this.running) return
@@ -68,7 +73,12 @@ export class FireworksShow {
         this.update()
         this.accumulator -= STEP
       }
-      this.draw(this.time)
+      // Clouds and traffic only need 30 fps at rest. A new launch or
+      // resize always draws on the very next frame.
+      if (!this.backdropReady || this.shells.length || this.embers.items.length || now - this.lastDraw >= 32) {
+        this.draw(this.time)
+        this.lastDraw = now
+      }
       this.raf = requestAnimationFrame(tick)
     }
     this.raf = requestAnimationFrame(tick)
@@ -77,6 +87,7 @@ export class FireworksShow {
   stop(): void {
     this.running = false
     cancelAnimationFrame(this.raf)
+    document.removeEventListener('visibilitychange', this.onVisibility)
     this.audio.close()
   }
 
@@ -84,8 +95,13 @@ export class FireworksShow {
     const parent = this.canvas.parentElement ?? this.canvas
     const rect = parent.getBoundingClientRect()
     const dpr = Math.min(window.devicePixelRatio || 1, 2)
-    this.width = Math.max(1, Math.floor(rect.width))
-    this.height = Math.max(1, Math.floor(rect.height))
+    const width = Math.max(1, Math.floor(rect.width))
+    const height = Math.max(1, Math.floor(rect.height))
+    if (width === this.width && height === this.height &&
+        this.canvas.width === Math.floor(width * dpr) && this.canvas.height === Math.floor(height * dpr)) return
+    this.width = width
+    this.height = height
+    this.backdropReady = false
     this.canvas.width = Math.floor(this.width * dpr)
     this.canvas.height = Math.floor(this.height * dpr)
     this.canvas.style.width = `${this.width}px`
@@ -95,6 +111,7 @@ export class FireworksShow {
 
   setBackdropId(backdropId: string): void {
     this.backdropId = backdropId
+    this.backdropReady = false
   }
 
   setEnabledTypeIds(enabledTypeIds: string[]): void {
@@ -105,8 +122,8 @@ export class FireworksShow {
     this.audio.setMuted(muted)
   }
 
-  async unlockAudio(): Promise<void> {
-    await this.audio.unlock()
+  unlockAudio(): void {
+    this.audio.unlock()
   }
 
   setAutoplaySettings(settings: AutoplaySettings): void {
@@ -187,7 +204,7 @@ export class FireworksShow {
   private draw(time: number): void {
     const backdrop = getBackdrop(this.backdropId)
     collectLights(this.shells, this.lights)
-    backdrop.draw(this.ctx, this.width, this.height, time, this.lights)
+    this.backdropReady = backdrop.draw(this.ctx, this.width, this.height, time, this.lights) !== false
     this.renderer.draw(this.ctx, this.shells, this.embers, this.smoke, this.lights)
   }
 }
