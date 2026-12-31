@@ -132,7 +132,7 @@ function App() {
 
       <header className="brand">
         <h1 aria-label="Hanabi"><Wordmark /></h1>
-        <p className="hint">Light up the night.</p>
+        <p className="hint">Touch the sky. Watch it bloom.</p>
       </header>
 
       <div className="controls" role="group" aria-label="Show controls">
