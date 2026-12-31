@@ -55,7 +55,7 @@ export function AutoplayControls({ settings, onChange }: Props) {
             <label key={key} className="setting">
               {label}
               <input type="range" min={min} max={max} step={step} value={value}
-                aria-label={label} aria-valuetext={key === 'intensity' ? value + (value === 1 ? ' shell' : ' shells') : display}
+                aria-label={label} aria-valuetext={key === 'intensity' ? value + '× launch density' : display}
                 style={{ backgroundSize: percent + '% 4px, 100% 4px' }}
                 onChange={e => onChange({ ...settings, [key]: e.target.valueAsNumber })} />
               <span>{display}</span>
