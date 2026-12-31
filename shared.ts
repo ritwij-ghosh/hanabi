@@ -26,7 +26,7 @@ export function integrate(body: Body, dt: number): void {
 // The shell moves with the crosswind, so its air-relative ascent is vertical.
 const SHELL_DRAG = 0.006
 const OMEGA = Math.sqrt(GRAVITY * SHELL_DRAG)
-const BREAK_SPEED = 4
+export const BREAK_SPEED = 4
 const BREAK_ANGLE = Math.atan(BREAK_SPEED * SHELL_DRAG / OMEGA)
 const BREAK_COS = Math.cos(BREAK_ANGLE)
 

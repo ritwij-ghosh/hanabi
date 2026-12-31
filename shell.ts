@@ -1,7 +1,7 @@
 import { updateLight } from './lighting'
 import { PIXELS_PER_METRE, WIND } from './air'
 import { rand } from './math'
-import { ascentTime, belowBurst, CAMERA_DISTANCE, HISTORY_INTERVAL, integrate, STEP } from './shared'
+import { ascentTime, belowBurst, BREAK_SPEED, CAMERA_DISTANCE, HISTORY_INTERVAL, integrate, STEP } from './shared'
 import type { Body, BurstLight, FireworkType, Particle, Vec2 } from './types'
 
 // Speed up only the flight to the break. Burn times run in real seconds.
@@ -13,6 +13,7 @@ export interface Shell {
   type: FireworkType
   light: BurstLight
   scale: number
+  burstSize: number
   depth: number
   transmission: number
   ppm: number
@@ -31,7 +32,7 @@ export interface Shell {
 // Place the break along the ray through the pointer. Keep the underlying
 // shell and star velocities in metres, projecting the entire flight at range.
 export function launch(
-  type: FireworkType, origin: Vec2, sceneScale: number, ground: number, depth = rand(210, 400),
+  type: FireworkType, origin: Vec2, sceneScale: number, ground: number, depth = rand(210, 400), burstSize = 1,
 ): Shell {
   const scale = sceneScale * CAMERA_DISTANCE / depth
   const transmission = Math.exp(-0.0022 * (depth - 210))
@@ -41,7 +42,7 @@ export function launch(
   // Keep the launch visible when targeting the upwind edge of the screen.
   const drift = Math.min(WIND * flight, Math.max(0, origin.x - 3) / ppm)
   return {
-    type, origin, scale, depth, transmission, ppm, flight: flight / ASCENT_RATE,
+    type, origin, scale, burstSize, depth, transmission, ppm, flight: flight / ASCENT_RATE,
     tick: 0, age: -flight / ASCENT_RATE, x: -drift, y: height,
     vx: drift * ASCENT_RATE / Math.max(flight, STEP), vy: 0, color: type.rocketColor,
     light: { ...origin, depth, color: type.rocketColor, intensity: 0 },
@@ -125,6 +126,15 @@ export function advance(shell: Shell, embers: Embers): boolean {
     const burst = shell.type.burst(shell.origin, shell.scale * shell.depth / CAMERA_DISTANCE)
     shell.color = burst.color
     shell.stars = burst.particles
+    // Scale expansion around the moving centre, keeping flight, wind and burn time intact.
+    if (shell.burstSize !== 1) {
+      for (const star of shell.stars) {
+        star.vx = WIND + (star.vx - WIND) * shell.burstSize
+        star.vy = (star.vy + BREAK_SPEED) * shell.burstSize - BREAK_SPEED
+        star.vz *= shell.burstSize
+        star.drag /= shell.burstSize
+      }
+    }
   }
 
   if (!climbing) shell.tick++
