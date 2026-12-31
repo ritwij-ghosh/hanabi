@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ControlIcon, ShellIcon, Wordmark } from './Artwork'
+import { AutoplayControls } from './AutoplayControls'
+import { loadAutoplay, saveAutoplay } from './autoplay'
 import { DEFAULT_BACKDROP_ID } from './backdropRegistry'
 import { DEFAULT_FIREWORK_ID, fireworkTypes } from './fireworkRegistry'
 import { FireworksShow } from './simulation'
@@ -69,6 +71,7 @@ function FullscreenButton() {
 function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const showRef = useRef<FireworksShow | null>(null)
+  const [autoplay, setAutoplay] = useState(loadAutoplay)
   const [selected, setSelected] = useState(DEFAULT_FIREWORK_ID)
   const [muted, setMuted] = useState(false)
   const [playing, setPlaying] = useState(false)
@@ -100,6 +103,11 @@ function App() {
       delete window.__fireworksSim
     }
   }, [])
+
+  useEffect(() => {
+    showRef.current?.setAutoplaySettings(autoplay)
+    saveAutoplay(autoplay)
+  }, [autoplay])
 
   const launch = (x: number, y: number) => {
     showRef.current?.launchToward({ x, y })
@@ -154,6 +162,7 @@ function App() {
             onClick={toggleAutoplay}>
             <ControlIcon icon={playing ? 'pause' : 'play'} />
           </button>
+          <AutoplayControls settings={autoplay} onChange={setAutoplay} />
           <button type="button" aria-label={muted ? 'Unmute' : 'Mute'} onClick={() => {
             showRef.current?.setMuted(!muted)
             setMuted(!muted)

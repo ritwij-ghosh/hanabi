@@ -46,12 +46,19 @@ export function ShellIcon({ type }: { type: string }) {
   )
 }
 
-export function ControlIcon({ icon }: { icon: 'play' | 'pause' | 'sound' | 'muted' | 'expand' | 'shrink' }) {
+export function ControlIcon({ icon }: { icon: 'play' | 'pause' | 'sliders' | 'sound' | 'muted' | 'expand' | 'shrink' }) {
   return (
     <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor"
       strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       {icon === 'play' && <path d="M7 5.5Q7 4 8.4 4.8L19 11.2Q20.3 12 19 12.8L8.4 19.2Q7 20 7 18.5Z" fill="currentColor" />}
       {icon === 'pause' && <path d="M8.5 5.5V18.5M15.5 5.5V18.5" strokeWidth="3.5" />}
+      {icon === 'sliders' && (
+        <g>
+          <path d="M3 7h8m5 0h5M3 17h4m5 0h9" />
+          <circle cx="13.5" cy="7" r="2.5" />
+          <circle cx="9.5" cy="17" r="2.5" />
+        </g>
+      )}
       {(icon === 'sound' || icon === 'muted') && <path d="M3 9H7L12 5V19L7 15H3Z" />}
       {icon === 'sound' && <path d="M15.5 8.5Q19 12 15.5 15.5M18.5 5.5Q25 12 18.5 18.5" />}
       {icon === 'muted' && <path d="M16 10L21 15M16 15L21 10" />}
