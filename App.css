@@ -1,0 +1,158 @@
+.app {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #04060f;
+}
+
+.stage {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.hud {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 20px 12px;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(4, 6, 15, 0.72), rgba(4, 6, 15, 0));
+}
+
+.brand,
+.controls,
+.type-picker,
+.mute-toggle,
+.type-chip {
+  pointer-events: auto;
+}
+
+.brand h1 {
+  margin: 2px 0 0;
+  font-size: clamp(1.15rem, 2.4vw, 1.7rem);
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  color: #f7f1e4;
+}
+
+.eyebrow {
+  margin: 0;
+  font-size: 0.72rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #f0c14a;
+}
+
+.controls {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.type-picker {
+  display: flex;
+  gap: 8px;
+}
+
+.type-chip,
+.mute-toggle {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(10, 16, 30, 0.72);
+  color: #f4efe4;
+  backdrop-filter: blur(10px);
+  border-radius: 14px;
+  cursor: pointer;
+}
+
+.type-chip {
+  min-width: 118px;
+  padding: 8px 10px;
+  text-align: left;
+}
+
+.type-chip.selected {
+  border-color: var(--chip-accent, #f0c14a);
+  box-shadow: 0 0 0 1px var(--chip-accent, #f0c14a), 0 8px 24px rgba(0, 0, 0, 0.28);
+}
+
+.type-name {
+  display: block;
+  font-size: 0.92rem;
+  font-weight: 650;
+}
+
+.type-blurb {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.7rem;
+  color: rgba(244, 239, 228, 0.72);
+}
+
+.mute-toggle {
+  min-width: 78px;
+  padding: 10px 12px;
+  font-weight: 650;
+}
+
+.mute-toggle.muted {
+  border-color: rgba(255, 140, 140, 0.55);
+  color: #ffd0d0;
+}
+
+.hint {
+  position: absolute;
+  left: 50%;
+  top: 92px;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(6, 10, 20, 0.45);
+  color: rgba(247, 241, 228, 0.82);
+  font-size: 0.82rem;
+  pointer-events: none;
+}
+
+@media (max-width: 760px) {
+  .hud {
+    flex-direction: column;
+    padding: 12px 12px 8px;
+  }
+
+  .controls {
+    width: 100%;
+    flex-direction: column;
+  }
+
+  .type-picker {
+    width: 100%;
+  }
+
+  .type-chip {
+    flex: 1;
+    min-width: 0;
+    padding: 8px;
+  }
+
+  .type-blurb {
+    display: none;
+  }
+
+  .mute-toggle {
+    align-self: flex-end;
+  }
+
+  .hint {
+    top: auto;
+    bottom: calc(33% + 12px);
+    font-size: 0.75rem;
+  }
+}
