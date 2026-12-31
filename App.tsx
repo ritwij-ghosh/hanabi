@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ControlIcon, ShellIcon, Wordmark } from './Artwork'
 import { AutoplayControls } from './AutoplayControls'
-import { defaultAutoplay } from './autoplay'
+import { loadAutoplay, saveAutoplay } from './autoplay'
 import { DEFAULT_BACKDROP_ID } from './backdropRegistry'
 import { DEFAULT_FIREWORK_ID, fireworkTypes } from './fireworkRegistry'
 import { FireworksShow } from './simulation'
@@ -71,7 +71,7 @@ function FullscreenButton() {
 function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const showRef = useRef<FireworksShow | null>(null)
-  const [autoplay, setAutoplay] = useState(defaultAutoplay)
+  const [autoplay, setAutoplay] = useState(loadAutoplay)
   const [selected, setSelected] = useState(DEFAULT_FIREWORK_ID)
   const [muted, setMuted] = useState(false)
   const [playing, setPlaying] = useState(false)
@@ -106,6 +106,7 @@ function App() {
 
   useEffect(() => {
     showRef.current?.setAutoplaySettings(autoplay)
+    saveAutoplay(autoplay)
   }, [autoplay])
 
   const launch = (x: number, y: number) => {

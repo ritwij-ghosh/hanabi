@@ -1,15 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { ControlIcon, ShellIcon } from './Artwork'
-import { defaultAutoplay, type AutoplaySettings } from './autoplay'
+import { autoplaySliders, defaultAutoplay, type AutoplaySettings } from './autoplay'
 import { fireworkTypes } from './fireworkRegistry'
 import './AutoplayControls.css'
-
-const sliders = [
-  { key: 'frequency', label: 'Frequency', min: 0.5, max: 3, step: 0.1, unit: '×' },
-  { key: 'intensity', label: 'Intensity', min: 1, max: 5, step: 1, unit: '' },
-  { key: 'size', label: 'Size', min: 0.5, max: 1.5, step: 0.1, unit: '×' },
-  { key: 'spread', label: 'Spread', min: 0, max: 100, step: 5, unit: '%' },
-] as const
 
 interface Props {
   settings: AutoplaySettings
@@ -54,7 +47,7 @@ export function AutoplayControls({ settings, onChange }: Props) {
           <h2>Autoplay</h2>
           <button type="button" onClick={() => onChange(defaultAutoplay)}>Reset</button>
         </header>
-        {sliders.map(({ key, label, min, max, step, unit }) => {
+        {autoplaySliders.map(({ key, label, min, max, step, unit }) => {
           const value = settings[key]
           const display = value + unit
           const percent = 100 * (value - min) / (max - min)

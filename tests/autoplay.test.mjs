@@ -6,7 +6,7 @@ async function load(path) {
   return (await runnerImport(path, { configFile: false })).module
 }
 
-const { defaultAutoplay, planVolley } = await load('./autoplay.ts')
+const { defaultAutoplay, loadAutoplay, planVolley, saveAutoplay } = await load('./autoplay.ts')
 const { fireworkTypes } = await load('./fireworkRegistry.ts')
 const { launch, advance, Embers } = await load('./shell.ts')
 
@@ -47,4 +47,25 @@ test('burst size changes expansion without changing flight or star count', t => 
     radii.push(Math.max(...shell.stars.map(s => Math.hypot(s.x, s.y))))
   }
   assert.ok(radii[0] < radii[1] && radii[1] < radii[2])
+})
+
+test('saved settings round-trip and stale or unavailable storage falls back safely', t => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, 'localStorage', original)
+    else delete globalThis.localStorage
+  })
+  const storage = new Map()
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) },
+  })
+  const settings = { frequency: 2.3, intensity: 4, size: 0.7, spread: 35, typeIds: ['willow'] }
+  saveAutoplay(settings)
+  assert.deepEqual(loadAutoplay(), settings)
+  saveAutoplay({ frequency: 0, intensity: 2.5, size: -2, spread: 101, typeIds: ['removed'] })
+  assert.deepEqual(loadAutoplay(), defaultAutoplay)
+  delete globalThis.localStorage
+  saveAutoplay(settings)
+  assert.deepEqual(loadAutoplay(), defaultAutoplay)
 })
