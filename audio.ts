@@ -6,7 +6,18 @@ import type { FireworkType, Vec2 } from './types'
 
 type Report = FireworkType['burstSound']
 type Sound = Report | 'lift' | 'fuse'
+type AudioSessionType = 'auto' | 'playback' | 'transient' | 'transient-solo' | 'ambient' | 'play-and-record'
 const RATE = 32000
+// Tiny silent WAV used only when Safari has no Audio Session API.
+const SILENT_WAV = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAABAAgAZGF0YQQAAAAAAA=='
+
+// iOS treats Web Audio as ambient, so the silent switch mutes it. A playback
+// session (or a looping media element on older Safari) ignores that switch.
+function audioSession(): { type: AudioSessionType } | undefined {
+  return 'audioSession' in navigator
+    ? (navigator as Navigator & { audioSession: { type: AudioSessionType } }).audioSession
+    : undefined
+}
 
 // A short pressure front, a negative phase, then turbulent low-frequency
 // energy. High frequencies die away much faster than the rolling bass.
@@ -87,6 +98,7 @@ export class ShowAudio {
   private queue: (Sound | 'device')[] = []
   private activated = false
   private standby = 0
+  private silent: HTMLAudioElement | null = null
   muted = false
 
   // Precompute one buffer per idle slice without needing an output device.
@@ -134,8 +146,10 @@ export class ShowAudio {
   setMuted(muted: boolean): void {
     if (this.muted === muted) return
     this.muted = muted
-    if (muted) this.pending = undefined
-    else {
+    if (muted) {
+      this.pending = undefined
+      this.releasePlayback()
+    } else {
       this.unlock()
       this.prepare()
     }
@@ -152,6 +166,7 @@ export class ShowAudio {
   unlock(): void {
     if (this.muted || typeof AudioContext === 'undefined') return
     this.activated = true
+    this.claimPlayback()
     try {
       if (this.context?.state === 'closed') this.active.clear()
       const ctx = !this.context || this.context.state === 'closed' ? this.open() : this.context
@@ -166,9 +181,32 @@ export class ShowAudio {
     if (hidden) {
       this.pending = undefined
       for (const source of this.active) source.stop()
+      this.silent?.pause()
     } else if (this.activated) {
       this.unlock()
     }
+  }
+
+  private claimPlayback(): void {
+    const session = audioSession()
+    if (session) {
+      session.type = 'playback'
+      return
+    }
+    if (typeof Audio === 'undefined') return
+    if (!this.silent) {
+      this.silent = new Audio(SILENT_WAV)
+      this.silent.loop = true
+      this.silent.preload = 'auto'
+      this.silent.setAttribute('playsinline', 'true')
+    }
+    void this.silent.play().catch(() => { /* Retry on the next gesture. */ })
+  }
+
+  private releasePlayback(): void {
+    const session = audioSession()
+    if (session?.type === 'playback') session.type = 'auto'
+    this.silent?.pause()
   }
 
   private flush(): void {
@@ -240,6 +278,8 @@ export class ShowAudio {
     this.queue = []
     this.activated = false
     this.pending = undefined
+    this.releasePlayback()
+    this.silent = null
     if (this.context) {
       this.context.onstatechange = null
       if (this.context.state !== 'closed') void this.context.close().catch(() => {})

@@ -139,3 +139,19 @@ test('unblocking audio after a flight has ended does not replay a stale lift', t
   audio.unlock()
   assert.equal(starts.length, 0)
 })
+
+test('unlock claims a playback session so iPhone silent mode still plays', t => {
+  const { audio, ctx } = device(t)
+  const session = { type: 'auto' }
+  const previous = Object.getOwnPropertyDescriptor(navigator, 'audioSession')
+  Object.defineProperty(navigator, 'audioSession', { configurable: true, value: session })
+  t.after(() => {
+    if (previous) Object.defineProperty(navigator, 'audioSession', previous)
+    else delete navigator.audioSession
+  })
+  ctx.allowed = true
+  audio.unlock()
+  assert.equal(session.type, 'playback')
+  audio.setMuted(true)
+  assert.equal(session.type, 'auto')
+})

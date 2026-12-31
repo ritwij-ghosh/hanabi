@@ -40,7 +40,7 @@ The skyline sits in the bottom third of the screen. Clicks on the buildings do n
 
 The interactive sky loads first. The app fetches the Midtown map and renderer separately while it prepares the clouds and five synthesized sound buffers. The skyline is built over several frames. Before the map arrives, shells still launch and produce direct sound. Building echoes need the map.
 
-The lift and fuse start as soon as the browser grants audio access. On touchscreens this can happen on release. The boom follows the flash by about 0.6–1.2 seconds because sound travels from the burst to the listener. The simulation draws at about 30 fps when only the background is moving and returns to the display cadence for launches.
+The lift and fuse start as soon as the browser grants audio access. On touchscreens this can happen on release. On iPhone the first tap also marks the page as media playback, so fireworks still sound when the silent switch is on. The boom follows the flash by about 0.6–1.2 seconds because sound travels from the burst to the listener. The simulation draws at about 30 fps when only the background is moving and returns to the display cadence for launches.
 
 Run `node --test tests/*.test.mjs` for the simulation and audio regression tests. For a cold-start check, serve the production build, disable browser caching, throttle the connection and tap before the skyline appears. Check for one lift and fuse, then a boom. Repeat after rotating the device, muting and unmuting, and returning from another app.
 
