@@ -52,6 +52,7 @@ export class FireworksShow {
   start(): void {
     if (this.running) return
     this.running = true
+    this.audio.prepare()
     this.lastTime = performance.now()
     const tick = (now: number) => {
       if (!this.running) return

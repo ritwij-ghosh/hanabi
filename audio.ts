@@ -13,16 +13,17 @@ function report(data: Float32Array, offset: number, power: number, length: numbe
   const decay = Math.exp(-4 / (length * RATE))
   const trebleDecay = Math.exp(-48 / (length * RATE))
   const frontDecay = Math.exp(-1 / (RATE * 0.0032 * length))
-  let bass = 0, mid = 0, low = 0
+  let bass = 0, mid = 0, low = 0, sub = 0
   let rumble = power, crack = power, front = power
   for (let i = start; i < end; i++) {
     const noise = Math.random() * 2 - 1
     mid += 0.22 * (noise - mid)
-    bass += 0.032 * (mid - bass)
-    low += 0.009 * (bass - low)
+    bass += 0.024 * (mid - bass)
+    low += 0.016 * (bass - low)
+    sub += 0.007 * (low - sub)
     const pulse = front * (1 - (i - start) / (RATE * 0.0032 * length))
-    data[i] += pulse + (noise * 0.32 + mid * 0.61) * crack +
-      (2.45 * (bass - low) + 0.28 * (mid - bass)) * rumble
+    data[i] += pulse + (noise * 0.23 + mid * 0.64) * crack +
+      (5.1 * (low - sub) + 1.35 * (bass - low) + 0.21 * (mid - bass)) * rumble
     rumble *= decay
     crack *= trebleDecay
     front *= frontDecay
@@ -51,12 +52,16 @@ function synthesize(ctx: AudioContext, kind: Sound): AudioBuffer {
   const buffer = ctx.createBuffer(1, Math.ceil(RATE * duration), RATE)
   const data = buffer.getChannelData(0)
   if (kind === 'fuse') {
-    let low = 0, high = 0
+    let low = 0, high = 0, resonant = 0, velocity = 0
     for (let i = 0; i < data.length; i++) {
       const t = i / RATE
       high += (0.46 - t * 0.28) * (Math.random() * 2 - 1 - high)
       low += 0.065 * (high - low)
-      data[i] = (high - low) * Math.min(1, t * 22) * (1 - t) ** 1.4
+      // Excite a narrow, drifting resonance within the airborne hiss.
+      const frequency = 0.28 - 0.16 * t + 0.005 * Math.sin(t * 23)
+      velocity = 0.986 * velocity + frequency * (high - low - resonant)
+      resonant += frequency * velocity
+      data[i] = (high - low + 0.35 * resonant) * Math.min(1, t * 22) * (1 - t) ** 1.4
     }
   } else if (kind === 'lift') {
     report(data, 0, 0.8, 0.26)
@@ -78,10 +83,33 @@ export class ShowAudio {
   private master: GainNode | null = null
   private samples = new Map<Sound, AudioBuffer>()
   private active = new Set<AudioBufferSourceNode>()
+  private warmup = 0
   muted = false
 
+  // Device discovery can block the first launch. Prepare a silent graph
+  // after first paint but leave playback suspended until a user gesture.
+  prepare(): void {
+    if (this.muted || this.context || typeof AudioContext === 'undefined') return
+    const warm = () => {
+      if (this.context || this.muted) return
+      try {
+        const ctx = this.open()
+        if (ctx.state === 'running') void ctx.suspend()
+        this.sample(ctx, 'lift')
+        this.sample(ctx, 'fuse')
+      } catch {
+        // Some devices only allow opening the graph inside a gesture.
+      }
+    }
+    this.warmup = window.requestIdleCallback
+      ? window.requestIdleCallback(warm, { timeout: 500 })
+      : window.setTimeout(warm, 100)
+  }
+
   setMuted(muted: boolean): void {
+    if (this.muted === muted) return
     this.muted = muted
+    if (!muted) void this.unlock().catch(() => { /* Retry on the next launch. */ })
     if (!this.context || !this.master) return
     const now = this.context.currentTime
     this.master.gain.setTargetAtTime(muted ? 0 : 1, now, 0.003)
@@ -92,27 +120,31 @@ export class ShowAudio {
 
   async unlock(): Promise<void> {
     if (this.muted || typeof AudioContext === 'undefined') return
-    if (!this.context) {
-      const ctx = new AudioContext({ latencyHint: 'interactive' })
-      this.context = ctx
-      const limiter = ctx.createDynamicsCompressor()
-      limiter.threshold.value = -9
-      limiter.knee.value = 5
-      limiter.ratio.value = 12
-      limiter.attack.value = 0.002
-      limiter.release.value = 0.18
-      this.master = ctx.createGain()
-      limiter.connect(this.master).connect(ctx.destination)
-      this.limiter = limiter
-    }
-    if (this.context.state === 'suspended') await this.context.resume()
+    const ctx = this.context ?? this.open()
+    if (ctx.state === 'suspended') await ctx.resume()
+  }
+
+  private open(): AudioContext {
+    const ctx = new AudioContext({ latencyHint: 'interactive' })
+    this.context = ctx
+    const limiter = ctx.createDynamicsCompressor()
+    limiter.threshold.value = -9
+    limiter.knee.value = 5
+    limiter.ratio.value = 12
+    limiter.attack.value = 0.002
+    limiter.release.value = 0.18
+    this.master = ctx.createGain()
+    limiter.connect(this.master).connect(ctx.destination)
+    this.limiter = limiter
+
+    return ctx
   }
 
   launch(pan: number, flight: number, kind: Report): void {
     if (this.muted) return
     void this.unlock().then(() => {
       this.play('lift', pan, 0.49, rand(0.88, 1.14))
-      this.play('fuse', pan, 0.16, 1 / flight)
+      this.play('fuse', pan, 0.085, 1 / Math.max(flight, 0.1))
       // Render the longer report once during flight, outside the input and break frames.
       const ctx = this.context
       if (ctx && !this.samples.has(kind)) {
@@ -128,6 +160,8 @@ export class ShowAudio {
   }
 
   close(): void {
+    if (window.cancelIdleCallback) window.cancelIdleCallback(this.warmup)
+    else window.clearTimeout(this.warmup)
     void this.context?.close()
     this.context = this.master = this.limiter = null
     this.samples.clear()
