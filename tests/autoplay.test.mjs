@@ -6,15 +6,45 @@ async function load(path) {
   return (await runnerImport(path, { configFile: false })).module
 }
 
-const { defaultAutoplay, loadAutoplay, planVolley, saveAutoplay } = await load('./autoplay.ts')
+const { AutoplaySequence, defaultAutoplay, loadAutoplay, saveAutoplay } = await load('./autoplay.ts')
 const { fireworkTypes } = await load('./fireworkRegistry.ts')
+const { STEP } = await load('./shared.ts')
 const { launch, advance, Embers } = await load('./shell.ts')
 
 test('autoplay starts with a single normal-size shell and all registered types', () => {
   assert.deepEqual(defaultAutoplay.typeIds, fireworkTypes.map(type => type.id))
   assert.equal(defaultAutoplay.frequency, 1)
   assert.equal(defaultAutoplay.size, 1)
-  assert.equal(planVolley(defaultAutoplay, 1200, 800, 540).length, 1)
+  assert.equal(defaultAutoplay.intensity, 1)
+  const sequence = new AutoplaySequence()
+  assert.ok(sequence.advance(0, defaultAutoplay, 1200, 800, 540))
+  assert.equal(sequence.advance(STEP, defaultAutoplay, 1200, 800, 540), null)
+})
+
+test('each shell gets a fresh random gap, even at maximum intensity and frequency', t => {
+  let random = 0
+  t.mock.method(Math, 'random', () => random)
+  const sequence = new AutoplaySequence()
+  const settings = { ...defaultAutoplay, frequency: 3, intensity: 5 }
+  const tick = dt => sequence.advance(dt, settings, 1200, 800, 540)
+  assert.ok(tick(0))
+  random = 0.95
+  assert.equal(tick(0.14), null)
+  assert.ok(tick(0.01))
+  assert.equal(tick(0.25), null)
+  assert.ok(tick(0.04))
+})
+
+test('changes mid-gap affect the next shell without restarting the countdown', t => {
+  t.mock.method(Math, 'random', () => 0.5)
+  const sequence = new AutoplaySequence()
+  sequence.advance(0, defaultAutoplay, 1200, 800, 540)
+  assert.equal(sequence.advance(1.5, defaultAutoplay, 1200, 800, 540), null)
+  const settings = { ...defaultAutoplay, frequency: 2, intensity: 5, typeIds: ['willow'], spread: 0 }
+  assert.equal(sequence.advance(0.17, settings, 800, 600, 420), null)
+  const shot = sequence.advance(0.02, settings, 800, 600, 420)
+  assert.equal(shot.type.id, 'willow')
+  assert.equal(shot.target.x, 400)
 })
 
 test('intensity, spread and type selection apply together in portrait and landscape', () => {
@@ -22,7 +52,13 @@ test('intensity, spread and type selection apply together in portrait and landsc
   for (const [width, height] of [[1440, 900], [375, 812]]) {
     const skyline = height * 0.65
     for (const spread of [0, 50, 100]) {
-      const shells = planVolley({ ...settings, spread }, width, height, skyline)
+      const sequence = new AutoplaySequence()
+      const shells = []
+      for (let tick = 0; tick < 5 / STEP && shells.length < 5; tick++) {
+        const shot = sequence.advance(STEP, { ...settings, spread }, width, height, skyline)
+        if (shot) shells.push(shot)
+      }
+      shells.sort((a, b) => a.target.x - b.target.x)
       assert.equal(shells.length, 5)
       const span = (width - 0.56 * Math.min(width, height)) * spread / 100
       shells.forEach(({ target, type }, index) => {
@@ -35,7 +71,8 @@ test('intensity, spread and type selection apply together in portrait and landsc
   }
 })
 
-test('burst size changes expansion without changing flight or star count', t => {  t.mock.method(Math, 'random', () => 0.5)
+test('burst size changes expansion without changing flight or star count', t => {
+  t.mock.method(Math, 'random', () => 0.5)
   const target = { x: 400, y: 250 }
   const radii = []
   const shells = [0.5, 1, 1.5].map(size => launch(fireworkTypes[0], target, 1, 800, 280, size))

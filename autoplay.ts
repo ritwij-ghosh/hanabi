@@ -56,17 +56,33 @@ export function saveAutoplay(settings: AutoplaySettings): void {
   }
 }
 
-export function planVolley(settings: AutoplaySettings, width: number, height: number, skyline: number) {
-  const { intensity, spread, typeIds } = settings
-  const margin = Math.min(width * 0.28, height * 0.28)
-  const span = (width - 2 * margin) * spread / 100
-  // Give each shell a lane so wider volleys don't bunch up on one side.
-  const jitter = intensity === 1 ? 0.5 : 0.3
-  return Array.from({ length: intensity }, (_, i) => ({
-    type: pickEnabledType(typeIds),
-    target: {
-      x: width / 2 + span * ((i + 0.5 + rand(-jitter, jitter)) / intensity - 0.5),
-      y: skyline * rand(0.36, 0.66),
-    },
-  }))
+export class AutoplaySequence {
+  private countdown = 0
+  private lanes: number[] = []
+  private intensity = 0
+
+  advance(dt: number, settings: AutoplaySettings, width: number, height: number, skyline: number) {
+    const { frequency, intensity, spread, typeIds } = settings
+    // Count in single-shell time so live edits preserve progress to the next launch.
+    this.countdown -= dt * frequency * intensity
+    if (this.countdown > 0) return null
+    this.countdown += rand(2.2, 4.4)
+
+    // Visit each lane once per group in random order.
+    if (!this.lanes.length || this.intensity !== intensity) {
+      this.intensity = intensity
+      this.lanes = Array.from({ length: intensity }, (_, i) => i)
+    }
+    const [lane] = this.lanes.splice(Math.floor(Math.random() * this.lanes.length), 1)
+    const margin = Math.min(width, height) * 0.28
+    const span = (width - 2 * margin) * spread / 100
+    const jitter = intensity === 1 ? 0.5 : 0.3
+    return {
+      type: pickEnabledType(typeIds),
+      target: {
+        x: width / 2 + span * ((lane + 0.5 + rand(-jitter, jitter)) / intensity - 0.5),
+        y: skyline * rand(0.36, 0.66),
+      },
+    }
+  }
 }

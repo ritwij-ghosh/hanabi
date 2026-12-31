@@ -2,10 +2,10 @@ import { sceneScale } from './air'
 import { collectLights } from './lighting'
 import { Smoke } from './smoke'
 import { getBackdrop, skylineTopFor } from './backdropRegistry'
-import { defaultAutoplay, planVolley, type AutoplaySettings } from './autoplay'
+import { AutoplaySequence, defaultAutoplay, type AutoplaySettings } from './autoplay'
 import { pickEnabledType } from './fireworkRegistry'
 import { ShowAudio } from './audio'
-import { clamp, rand } from './math'
+import { clamp } from './math'
 import { STEP } from './shared'
 import { advance, Embers, launch, type Shell } from './shell'
 import { FireworkRenderer } from './fireworkRenderer'
@@ -29,7 +29,7 @@ export class FireworksShow {
   private smoke = new Smoke()
   private time = 0
   private autoplay = defaultAutoplay
-  private launchCountdown = Infinity
+  private sequence?: AutoplaySequence
   private renderer = new FireworkRenderer()
   private accumulator = 0
   private raf = 0
@@ -115,14 +115,13 @@ export class FireworksShow {
 
   setAutoplay(playing: boolean): void {
     // Launch immediately in the play gesture so the browser can enable audio.
-    if (playing) this.launchAutomatic()
-    else this.launchCountdown = Infinity
+    this.sequence = playing ? new AutoplaySequence() : undefined
+    if (playing) this.advanceAutoplay(0)
   }
 
-  private launchAutomatic(): void {
-    const volley = planVolley(this.autoplay, this.width, this.height, this.skylineTop())
-    for (const { target, type } of volley) this.launchToward(target, type, this.autoplay.size)
-    this.launchCountdown = rand(2.2, 4.4)
+  private advanceAutoplay(dt: number): void {
+    const shot = this.sequence?.advance(dt, this.autoplay, this.width, this.height, this.skylineTop())
+    if (shot) this.launchToward(shot.target, shot.type, this.autoplay.size)
   }
 
   launchToward(target: Vec2, type = pickEnabledType(this.enabledTypeIds), size = 1): boolean {
@@ -166,9 +165,7 @@ export class FireworksShow {
 
   private update(): void {
     this.time += STEP
-    // Changing frequency mid-countdown preserves progress toward the next volley.
-    this.launchCountdown -= STEP * this.autoplay.frequency
-    if (this.launchCountdown <= 0) this.launchAutomatic()
+    this.advanceAutoplay(STEP)
     this.smoke.update(this.time, this.width, this.height)
     this.embers.update()
     let active = 0
