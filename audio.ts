@@ -1,5 +1,5 @@
 import { rand } from './math'
-import { soundPath } from './midtown/soundPath'
+import { soundDelay, soundPath } from './midtown/soundPath'
 import { panorama } from './midtown/camera'
 import { midtown } from './midtown/load'
 import type { FireworkType, Vec2 } from './types'
@@ -261,7 +261,9 @@ export class ShowAudio {
       // On a slow connection the direct report is independent of the map.
       const paths = midtown?.burstPaths(origin, depth, width, height) ??
         [soundPath(depth, Math.sin((origin.x - width / 2) / panorama(width, height).focal))]
-      if (elapsed > paths[0].delay) return
+      // With delay off, a recovered cue still plays at once. With delay on,
+      // skip the report if its travel time has already passed.
+      if (soundDelay && elapsed > paths[0].delay) return
       for (const path of paths) {
         this.play(kind, path.pan, volume * path.gain, rate, path.cutoff, flash + path.delay)
       }

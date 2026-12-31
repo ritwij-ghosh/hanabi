@@ -3,6 +3,7 @@ import test from 'node:test'
 import { runnerImport } from 'vite'
 
 const { ShowAudio } = (await runnerImport('./audio.ts', { configFile: false })).module
+const { soundDelay } = (await runnerImport('./midtown/soundPath.ts', { configFile: false })).module
 
 // Simulate a browser that leaves resume() pending until touch release.
 function device(t) {
@@ -80,7 +81,8 @@ test('an interrupted context recovers the first report even without map geometry
   audio.visibilityChanged(false)
   assert.equal(starts.length, 1)
   assert.equal(starts[0].buffer.duration, 3.6)
-  assert.ok(starts[0].when > ctx.currentTime && starts[0].when <= ctx.currentTime + 1)
+  if (soundDelay) assert.ok(starts[0].when > ctx.currentTime && starts[0].when <= ctx.currentTime + 1)
+  else assert.ok(starts[0].when <= ctx.currentTime)
 })
 
 for (const action of ['mute', 'hide', 'close']) {
