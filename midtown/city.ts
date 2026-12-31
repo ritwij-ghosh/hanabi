@@ -1,3 +1,4 @@
+import { receivers } from './illumination'
 import { streets } from './ground'
 import { clamp, hash } from '../math'
 import { tower, facade } from './facade'
@@ -141,7 +142,13 @@ function crown(ctx: Context, b: Building, project: Project, base: number, scale:
   beacon(ctx, project(center, h + (id === tower.truist ? 10 : 0)), Math.max(0.6, scale))
 }
 
-function drawBuilding(ctx: Context, b: Building, project: Project, focal: number) {
+function drawBuilding(
+  ctx: Context,
+  b: Building,
+  project: Project,
+  focal: number,
+  lighting: ReturnType<typeof receivers>,
+) {
   const { id, h, depth, sides, ring, center, floors, residential } = b
   const scale = focal / depth
   const roof =
@@ -167,6 +174,7 @@ function drawBuilding(ctx: Context, b: Building, project: Project, focal: number
     const width = q[0] - p[0]
     if (width <= 0) continue
     const length = Math.hypot(a[0] - b[0], a[1] - b[1])
+    lighting.add([p, q, t, s], midpoint(a, b), base / 2, (b[1] - a[1]) / length, (a[0] - b[0]) / length, 0)
     const shade = Math.abs(b[0] - a[0]) / length
     polygon(ctx, [p, q, t, s], shade > 0.65 ? '#080d1c' : '#152137')
     if (width > 0.65) {
@@ -193,6 +201,7 @@ function drawBuilding(ctx: Context, b: Building, project: Project, focal: number
     }
   }
   if (base < eyeHeight) {
+    lighting.add(ring.map(upper), center, base)
     polygon(ctx, ring.map(upper), '#161d2a')
     ctx.save()
     ctx.clip()
@@ -238,12 +247,20 @@ export function panorama(width: number, height: number) {
     width * 0.5 - (bearing(p) + (14 * Math.PI) / 180) * focal,
     horizon + ((eyeHeight - z) * vertical) / distance(p),
   ]
-  return { focal, horizon, project }
+  return { focal, horizon, project, vertical }
 }
 
 export function city(width: number, height: number, dpr: number) {
-  const { focal, horizon, project } = panorama(width, height)
+  const { focal, horizon, project, vertical } = panorama(width, height)
   const top = Math.floor(height * 0.61)
+  const lighting = receivers(width, height, top, eye, ({ x, y, depth }) => {
+    const angle = (width / 2 - x) / focal - (14 * Math.PI) / 180
+    return [
+      depth * Math.cos(angle),
+      depth * Math.sin(angle),
+      eyeHeight + ((horizon - y) * depth) / vertical,
+    ]
+  })
   const density = Math.min(4608 / width, Math.max(dpr, 2))
   const ctx = surface(width * density, (height - top) * density)
   ctx.scale(density, density)
@@ -252,7 +269,7 @@ export function city(width: number, height: number, dpr: number) {
   for (const b of blocks) {
     const [x, y] = project(b.center, b.h)
     if (x < -160 || x > width + 160 || y > height + 50) continue
-    drawBuilding(ctx, b, project, focal)
+    drawBuilding(ctx, b, project, focal, lighting)
   }
   // Optical scatter from bright windows and lamps, composited once per resize.
   const bloom = surface(ctx.canvas.width / 3, ctx.canvas.height / 3)
@@ -264,5 +281,5 @@ export function city(width: number, height: number, dpr: number) {
     ctx.globalAlpha = radius === 2 ? 0.31 : 0.17
     ctx.drawImage(bloom.canvas, 0, top, width, height - top)
   }
-  return { image: ctx.canvas, top, horizon }
+  return { image: ctx.canvas, top, horizon, illuminate: lighting.bake() }
 }
