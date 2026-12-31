@@ -1,3 +1,4 @@
+import { streets } from './ground'
 import { clamp, hash } from '../math'
 import { tower, facade } from './facade'
 import { surface, line, polygon, halo, type Context, type Point } from './paint'
@@ -160,7 +161,19 @@ function drawBuilding(ctx: Context, b: Building, project: Project, focal: number
   }
   if (base<eyeHeight) {
     polygon(ctx,ring.map(upper),'#161d2a')
+    ctx.save()
+    ctx.clip()
     const [x,y] = upper(center)
+    // Mechanical equipment and ridged roofing catch glancing light.
+    if (scale>0.8) {
+      for(let j=0;j<100;j++) {
+        const u = (hash(j+id)-0.5)*80*scale
+        const v = (hash(2*j+id)-0.5)*14*scale
+        ctx.fillStyle = j%3 ? '#67748d22' : '#070a1166'
+        ctx.fillRect(x+u,y+v,4*scale,0.6*scale)
+      }
+    }
+    ctx.restore()
     for (let j=0;j<5;j++) {
       const left = x+(hash(id+j)-0.5)*14*scale
       const top = y-2*scale
@@ -182,43 +195,12 @@ function drawBuilding(ctx: Context, b: Building, project: Project, focal: number
   }
 }
 
-function streets(ctx: Context, width: number, height: number, horizon: number, project: Project) {
-  ctx.fillStyle = '#090f1b'
-  ctx.fillRect(0,horizon,width,height)
-  // Distant lights dissolve into the horizon beyond the mapped blocks.
-  for(let i=0;i<width*3;i++) {
-    const x = hash(i)*width
-    const y = horizon + hash(2*i+49)**2*height*0.06
-    ctx.fillStyle = i%4 ? '#fdb16d99' : '#f7edcb'
-    ctx.fillRect(x,y,hash(7*i+905)*2,0.9)
-  }
-  for(const [kind,x,y,u,v] of map.roads) {
-    const a = project([x,y],0)
-    const b = project([u,v],0)
-    if(Math.min(a[1],b[1])>height+20 || Math.min(a[0],b[0])>width+20 || Math.max(a[0],b[0])<-20) continue
-    const highway = kind===3
-    line(ctx,a,b,'#2e2530',highway?10:3)
-    line(ctx,a,b,highway?'#ff683aaa':'#ffb05366',highway?2.3:0.7)
-    if(highway) line(ctx,[a[0],a[1]+2],[b[0],b[1]+2],'#ffe5abbb',1.3)
-    const count = Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/(highway?6:13))
-    for(let j=0;j<count;j++) {
-      const t = (j+hash(x+j))/count
-      const px = a[0]+(b[0]-a[0])*t
-      const py = a[1]+(b[1]-a[1])*t
-      const hot = hash(x+y+j)>0.7
-      halo(ctx,px,py,hot?14:6,hot?'#ff8128':'#ffb047',0.46)
-      ctx.fillStyle = hot ? '#fff9de' : '#ffb85d'
-      ctx.fillRect(px-0.85,py-0.6,1.75,1.3)
-    }
-  }
-}
-
 export function city(width: number, height: number, dpr: number) {
   // A level cylindrical panorama keeps verticals straight across the wide view.
   const fov = 111*Math.PI/180
   const focal = width/fov
-  const vertical = Math.min(focal*1.17,height*0.98)
-  const horizon = height-Math.min(height*0.184,vertical*0.205)
+  const vertical = Math.min(Math.max(focal*1.17, Math.min(focal*1.8, height*0.8)), height*0.98)
+  const horizon = height-Math.min(height*0.184,vertical*0.24)
   const project: Project = (p,z) => [
     width*0.5-(bearing(p)+14*Math.PI/180)*focal,
     horizon+(eyeHeight-z)*vertical/distance(p),
@@ -241,7 +223,7 @@ export function city(width: number, height: number, dpr: number) {
   ctx.globalCompositeOperation='lighter'
   for (const radius of [2,10]) {
     ctx.filter = 'blur('+radius*density+'px)'
-    ctx.globalAlpha = radius===2 ? 0.36 : 0.19
+    ctx.globalAlpha = radius===2 ? 0.31 : 0.17
     ctx.drawImage(bloom.canvas,0,top,width,height-top)
   }
   return {image:ctx.canvas,top,horizon}

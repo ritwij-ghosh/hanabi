@@ -17,7 +17,7 @@ export function facade(ctx: Context, id: number, side: number, w: number, h: num
   const ncr = id === tower.ncrNorth || id === tower.ncrSouth
   const google = id === tower.google
   const warm = id === tower.pencil || id === tower.atlantic
-  const stone = warm || id === tower.hub
+  const stone = warm || id === tower.hub || (!ncr && !google && id%7===3)
   const seed = id % 31001
   const random = (i: number) => hash(seed + side*981 + i)
   const floor = h/rows
@@ -42,9 +42,9 @@ export function facade(ctx: Context, id: number, side: number, w: number, h: num
   for(let row=0;row<rows;row++) {
     const y = floor*row
     const floorLight = hash(seed+row*13)
-    const open = !home && (floorLight>0.78 || (glass && row<2))
+    const open = !home && (floorLight>0.91-hash(seed+112)*0.2 || (glass && row<2))
     const hotel = home && row%5===0
-    const palette = home || warm || floorLight<0.24 ? tungsten : office
+    const palette = home || stone || (!glass && hash(seed)<0.35) || floorLight<0.24 ? tungsten : office
     ctx.fillStyle = hotel ? '#9eb8df' : '#020713'
     ctx.globalAlpha = hotel ? 0.3 : 0.65
     ctx.fillRect(0,y,w,floor*(home?0.24:0.32))
@@ -66,13 +66,19 @@ export function facade(ctx: Context, id: number, side: number, w: number, h: num
       ctx.globalAlpha = lit ? (0.26+0.7*luck)*(0.73+random(suite+699)*0.27) : 0.28+0.45*luck
       ctx.fillRect(x,y+floor*0.32,window,floor*(0.28+0.36*random(offset+col+61)))
       if (lit && luck>0.4) {
-        ctx.fillStyle = '#fff9e2'
-        ctx.globalAlpha = 0.48+luck*0.5
+        ctx.fillStyle = palette===tungsten ? '#ffe099' : '#fff9e2'
+        ctx.globalAlpha = 0.3+luck*0.63
         ctx.fillRect(x,y+floor*0.33,window*(0.4+0.55*luck),floor*0.14)
       }
     }
   }
   ctx.globalAlpha = 1
+  if (!glass && !warm && id!==tower.mark && id!==tower.hub) {
+    ctx.fillStyle = '#040912'
+    ctx.globalAlpha = hash(seed+84)*0.44
+    ctx.fillRect(0,0,w,h)
+    ctx.globalAlpha = 1
+  }
   if (stone || glass || id===tower.mark) {
     ctx.fillStyle = stone ? '#ecac6c68' : '#adccff50'
     const interval = bay*(stone ? 2 : 4)
@@ -108,6 +114,11 @@ export function facade(ctx: Context, id: number, side: number, w: number, h: num
     ctx.fillStyle = '#adff7b'
     ctx.font = 'bold 5px Arial'
     ctx.fillText('NCR',w*0.58,6.5,w*0.38)
+  }
+  if (!home && !warm && !glass && h>75 && w>14 && seed%3===0) {
+    ctx.fillStyle = ['#85eaff','#ff9e48','#9d9aff','#ffd7a6'][seed%4]
+    ctx.fillRect(0,0,w,1.6)
+    ctx.fillRect(0,0,0.85,h*0.24)
   }
   if (id===tower.square || id===tower.truist) {
     ctx.fillStyle = '#d3eaffab'
