@@ -11,11 +11,12 @@ const { fireworkTypes } = await load('./fireworkRegistry.ts')
 const { STEP } = await load('./shared.ts')
 const { launch, advance, Embers } = await load('./shell.ts')
 
-test('autoplay starts with a single normal-size shell and all registered types', () => {
+test('autoplay defaults to double frequency, intensity two and all registered types', () => {
   assert.deepEqual(defaultAutoplay.typeIds, fireworkTypes.map(type => type.id))
-  assert.equal(defaultAutoplay.frequency, 1)
+  assert.equal(defaultAutoplay.frequency, 2)
   assert.equal(defaultAutoplay.size, 1)
-  assert.equal(defaultAutoplay.intensity, 1)
+  assert.equal(defaultAutoplay.intensity, 2)
+  assert.equal(defaultAutoplay.spread, 100)
   const sequence = new AutoplaySequence()
   assert.ok(sequence.advance(0, defaultAutoplay, 1200, 800, 540))
   assert.equal(sequence.advance(STEP, defaultAutoplay, 1200, 800, 540), null)
@@ -38,8 +39,9 @@ test('each shell gets a fresh random gap, even at maximum intensity and frequenc
 test('changes mid-gap affect the next shell without restarting the countdown', t => {
   t.mock.method(Math, 'random', () => 0.5)
   const sequence = new AutoplaySequence()
-  sequence.advance(0, defaultAutoplay, 1200, 800, 540)
-  assert.equal(sequence.advance(1.5, defaultAutoplay, 1200, 800, 540), null)
+  const initial = { ...defaultAutoplay, frequency: 1, intensity: 1 }
+  sequence.advance(0, initial, 1200, 800, 540)
+  assert.equal(sequence.advance(1.5, initial, 1200, 800, 540), null)
   const settings = { ...defaultAutoplay, frequency: 2, intensity: 5, typeIds: ['willow'], spread: 0 }
   assert.equal(sequence.advance(0.17, settings, 800, 600, 420), null)
   const shot = sequence.advance(0.02, settings, 800, 600, 420)
@@ -104,6 +106,7 @@ test('saved settings round-trip and stale or unavailable storage falls back safe
     configurable: true,
     value: { getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value) },
   })
+  assert.deepEqual(loadAutoplay(), defaultAutoplay)
   const settings = { frequency: 2.3, intensity: 4, size: 0.7, spread: 35, typeIds: ['willow'] }
   saveAutoplay(settings)
   assert.deepEqual(loadAutoplay(), settings)

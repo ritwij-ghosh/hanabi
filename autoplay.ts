@@ -10,8 +10,8 @@ export interface AutoplaySettings {
 }
 
 export const defaultAutoplay: AutoplaySettings = {
-  frequency: 1,
-  intensity: 1,
+  frequency: 2,
+  intensity: 2,
   size: 1,
   spread: 100,
   typeIds: fireworkTypes.map(type => type.id),
