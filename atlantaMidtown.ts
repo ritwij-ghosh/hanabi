@@ -3,7 +3,7 @@ import { sky } from './midtown/sky'
 import { clouds } from './midtown/clouds'
 import type { Backdrop } from './types'
 
-// Only atmospheric parcels move. Cache the full projected scene per viewport.
+// Cache the projection, road bed and static skyline per viewport.
 function prepare(width: number, height: number, dpr: number) {
   const skyline = city(width, height, dpr)
   return {
@@ -30,6 +30,7 @@ export const atlantaMidtown: Backdrop = {
     ctx.drawImage(scene.night, 0, 0, width, height)
     scene.drift(ctx, time)
     const { image, top } = scene.skyline
+    scene.skyline.drawRoads(ctx, time)
     ctx.drawImage(image, 0, top, width, height - top)
   },
 }

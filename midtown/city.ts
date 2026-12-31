@@ -1,3 +1,4 @@
+import { traffic } from './traffic'
 import { receivers } from './illumination'
 import { streets } from './ground'
 import { clamp, hash } from '../math'
@@ -265,7 +266,17 @@ export function city(width: number, height: number, dpr: number) {
   const ctx = surface(width * density, (height - top) * density)
   ctx.scale(density, density)
   ctx.translate(0, -top)
-  streets(ctx, width, height, horizon, project)
+  // Draw moving vehicles between the cached road bed and the opaque skyline.
+  const roadTop = Math.floor(horizon - (height - horizon) * 0.12)
+  const road = surface(width * density, (height - roadTop) * density)
+  road.scale(density, density)
+  road.translate(0, -roadTop)
+  streets(road, width, height, horizon, project)
+  const drive = traffic(width, height, horizon, project)
+  function drawRoads(target: Context, time: number) {
+    target.drawImage(road.canvas, 0, roadTop, width, height - roadTop)
+    drive(target, time)
+  }
   for (const b of blocks) {
     const [x, y] = project(b.center, b.h)
     if (x < -160 || x > width + 160 || y > height + 50) continue
@@ -274,6 +285,13 @@ export function city(width: number, height: number, dpr: number) {
   // Optical scatter from bright windows and lamps, composited once per resize.
   const bloom = surface(ctx.canvas.width / 3, ctx.canvas.height / 3)
   bloom.filter = 'brightness(1.45) contrast(180%)'
+  bloom.drawImage(
+    road.canvas,
+    0,
+    (bloom.canvas.height * (roadTop - top)) / (height - top),
+    bloom.canvas.width,
+    (bloom.canvas.height * (height - roadTop)) / (height - top),
+  )
   bloom.drawImage(ctx.canvas, 0, 0, bloom.canvas.width, bloom.canvas.height)
   ctx.globalCompositeOperation = 'lighter'
   for (const radius of [2, 10]) {
@@ -281,5 +299,5 @@ export function city(width: number, height: number, dpr: number) {
     ctx.globalAlpha = radius === 2 ? 0.31 : 0.17
     ctx.drawImage(bloom.canvas, 0, top, width, height - top)
   }
-  return { image: ctx.canvas, top, horizon, illuminate: lighting.bake() }
+  return { image: ctx.canvas, top, horizon, drawRoads, illuminate: lighting.bake() }
 }
