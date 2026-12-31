@@ -58,8 +58,8 @@ export function saveAutoplay(settings: AutoplaySettings): void {
 
 export class AutoplaySequence {
   private countdown = 0
-  private lanes: number[] = []
-  private intensity = 0
+  private horizontal = Math.random()
+  private vertical = Math.random()
 
   advance(dt: number, settings: AutoplaySettings, width: number, height: number, skyline: number) {
     const { frequency, intensity, spread, typeIds } = settings
@@ -68,20 +68,16 @@ export class AutoplaySequence {
     if (this.countdown > 0) return null
     this.countdown += rand(2.2, 4.4)
 
-    // Visit each lane once per group in random order.
-    if (!this.lanes.length || this.intensity !== intensity) {
-      this.intensity = intensity
-      this.lanes = Array.from({ length: intensity }, (_, i) => i)
-    }
-    const [lane] = this.lanes.splice(Math.floor(Math.random() * this.lanes.length), 1)
-    const margin = Math.min(width, height) * 0.28
+    // Wrap random offsets so consecutive shots move apart without favouring the centre.
+    this.horizontal = (this.horizontal + rand(0.16, 0.84)) % 1
+    this.vertical = (this.vertical + rand(0.12, 0.88)) % 1
+    const margin = Math.min(width * 0.12, height * 0.16)
     const span = (width - 2 * margin) * spread / 100
-    const jitter = intensity === 1 ? 0.5 : 0.3
     return {
       type: pickEnabledType(typeIds),
       target: {
-        x: width / 2 + span * ((lane + 0.5 + rand(-jitter, jitter)) / intensity - 0.5),
-        y: skyline * rand(0.36, 0.66),
+        x: width / 2 + span * (this.horizontal - 0.5),
+        y: skyline * (0.19 + 0.64 * this.vertical),
       },
     }
   }

@@ -47,26 +47,33 @@ test('changes mid-gap affect the next shell without restarting the countdown', t
   assert.equal(shot.target.x, 400)
 })
 
-test('intensity, spread and type selection apply together in portrait and landscape', () => {
-  const settings = { ...defaultAutoplay, intensity: 5, typeIds: ['willow'] }
+test('autoplay varies position and height across the available sky without repeating a spot', t => {
+  // Exercise both ends of the range with a reproducible stream of positions.
+  let seed = 32
+  t.mock.method(Math, 'random', () => (seed = seed * 16807 % 2147483647) / 2147483647)
   for (const [width, height] of [[1440, 900], [375, 812]]) {
     const skyline = height * 0.65
     for (const spread of [0, 50, 100]) {
+      const settings = { ...defaultAutoplay, intensity: 5, typeIds: ['willow'], spread }
       const sequence = new AutoplaySequence()
-      const shells = []
-      for (let tick = 0; tick < 5 / STEP && shells.length < 5; tick++) {
-        const shot = sequence.advance(STEP, { ...settings, spread }, width, height, skyline)
-        if (shot) shells.push(shot)
+      const xs = [], ys = []
+      for (let tick = 0; tick < 60 / STEP; tick++) {
+        const shot = sequence.advance(STEP, settings, width, height, skyline)
+        if (!shot) continue
+        assert.equal(shot.type.id, 'willow')
+        const x = shot.target.x / width
+        const y = shot.target.y / skyline
+        assert.ok(Math.abs(x - 0.5) <= 0.5 * spread / 100)
+        assert.ok(y > 0 && y < 1)
+        if (xs.length) {
+          assert.ok(Math.abs(x - xs.at(-1)) >= 0.1 * spread / 100)
+          assert.ok(Math.abs(y - ys.at(-1)) >= 0.07)
+        }
+        xs.push(x)
+        ys.push(y)
       }
-      shells.sort((a, b) => a.target.x - b.target.x)
-      assert.equal(shells.length, 5)
-      const span = (width - 0.56 * Math.min(width, height)) * spread / 100
-      shells.forEach(({ target, type }, index) => {
-        assert.equal(type.id, 'willow')
-        assert.ok(target.y > 0 && target.y < skyline)
-        const start = (width - span) / 2 + index * span / 5
-        assert.ok(target.x >= start && target.x <= start + span / 5)
-      })
+      assert.ok(Math.max(...xs) - Math.min(...xs) >= 0.7 * spread / 100)
+      assert.ok(Math.min(...ys) < 0.25 && Math.max(...ys) > 0.77)
     }
   }
 })
