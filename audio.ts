@@ -1,5 +1,6 @@
 import { rand } from './math'
-import type { FireworkType } from './types'
+import { burstPaths, soundPath } from './midtown/acoustics'
+import type { FireworkType, Vec2 } from './types'
 
 type Report = FireworkType['burstSound']
 type Sound = Report | 'lift' | 'fuse'
@@ -68,10 +69,6 @@ function synthesize(ctx: AudioContext, kind: Sound): AudioBuffer {
     report(data, 0.069, 0.21, 0.24)
   } else {
     report(data, 0, 0.83, kind === 'willow' ? 1.15 : 0.86)
-    // Diffuse reflections from progressively more distant surfaces.
-    for (const delay of [0.083, 0.154, 0.268, 0.41, 0.62, 0.84]) {
-      report(data, delay + rand(-0.012, 0.012), 0.24 * Math.exp(-delay * 2.9), 0.8)
-    }
     if (kind !== 'boom') sparks(data, kind === 'willow')
   }
   return buffer
@@ -140,11 +137,13 @@ export class ShowAudio {
     return ctx
   }
 
-  launch(pan: number, flight: number, kind: Report): void {
+  launch(pan: number, flight: number, kind: Report, depth: number): void {
     if (this.muted) return
     void this.unlock().then(() => {
-      this.play('lift', pan, 0.49, rand(0.88, 1.14))
-      this.play('fuse', pan, 0.085, 1 / Math.max(flight, 0.1))
+      // Keep the input cue immediate, but give the ascent the same distance colouring.
+      const { gain, cutoff } = soundPath(depth, pan)
+      this.play('lift', pan, 0.49 * gain, rand(0.88, 1.14), cutoff)
+      this.play('fuse', pan, 0.085 * gain, 1 / Math.max(flight, 0.1), cutoff)
       // Render the longer report once during flight, outside the input and break frames.
       const ctx = this.context
       if (ctx && !this.samples.has(kind)) {
@@ -155,8 +154,17 @@ export class ShowAudio {
     }).catch(() => { /* A blocked audio device must not prevent a launch. */ })
   }
 
-  burst(kind: Report, pan: number): void {
-    this.play(kind, pan, kind === 'willow' ? 0.62 : 0.82, rand(0.92, 1.07))
+  burst(kind: Report, origin: Vec2, depth: number, width: number, height: number): void {
+    const ctx = this.context
+    if (this.muted || !ctx || ctx.state !== 'running') return
+    // One audio-clock origin and one recording for the direct sound and
+    // all its reflections. No timers or animation frames after the flash.
+    const flash = ctx.currentTime
+    const rate = rand(0.92, 1.07)
+    const volume = kind === 'willow' ? 0.62 : 0.82
+    for (const path of burstPaths(origin, depth, width, height)) {
+      this.play(kind, path.pan, volume * path.gain, rate, path.cutoff, flash + path.delay)
+    }
   }
 
   close(): void {
@@ -177,7 +185,7 @@ export class ShowAudio {
     return sample
   }
 
-  private play(kind: Sound, pan: number, volume: number, rate: number): void {
+  private play(kind: Sound, pan: number, volume: number, rate: number, cutoff: number, when = 0): void {
     const ctx = this.context
     if (this.muted || !ctx || ctx.state !== 'running' || !this.limiter) return
     const source = ctx.createBufferSource()
@@ -187,14 +195,19 @@ export class ShowAudio {
     panner.pan.value = pan
     const gain = ctx.createGain()
     gain.gain.value = volume
-    source.connect(gain).connect(panner).connect(this.limiter)
+    const filter = ctx.createBiquadFilter()
+    filter.type = 'lowpass'
+    filter.frequency.value = Math.min(cutoff, ctx.sampleRate / 2)
+    filter.Q.value = -3
+    source.connect(filter).connect(gain).connect(panner).connect(this.limiter)
     this.active.add(source)
     source.onended = () => {
       this.active.delete(source)
       source.disconnect()
+      filter.disconnect()
       gain.disconnect()
       panner.disconnect()
     }
-    source.start()
+    source.start(when)
   }
 }

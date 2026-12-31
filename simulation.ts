@@ -132,7 +132,7 @@ export class FireworksShow {
     const shell = launch(type, target, scale, this.height - 4)
     this.shells.push(shell)
     this.launches += 1
-    this.audio.launch(this.pan(target.x), shell.flight, type.burstSound)
+    this.audio.launch(this.pan(target.x), shell.flight, type.burstSound, shell.depth)
     return true
   }
 
@@ -173,7 +173,7 @@ export class FireworksShow {
         this.smoke.emit(shell, false)
         this.bursts += 1
         this.lastBurst = { ...origin, typeId: type.id }
-        this.audio.burst(type.burstSound, this.pan(origin.x))
+        this.audio.burst(type.burstSound, origin, shell.depth, this.width, this.height)
       } else if (shell.age < 0 && Math.floor((shell.flight + shell.age) / STEP + 0.5) % 9 === 0) {
         this.smoke.emit(shell, true)
       }

@@ -6,8 +6,9 @@ import { tower, facade } from './facade'
 import { surface, line, polygon, halo, type Context, type Point } from './paint'
 import map from './map.json'
 
-const eye: Point = [-730, 175] // Georgia Tech, local east/north metres from 33.78, -84.39
-const eyeHeight = 94
+export const eye: Point = [-730, 175] // Georgia Tech, local east/north metres from 33.78, -84.39
+export const eyeHeight = 94
+export const cameraBearing = (-14 * Math.PI) / 180
 const distance = ([x, y]: Point) => Math.hypot(x - eye[0], y - eye[1])
 const bearing = ([x, y]: Point) => Math.atan2(y - eye[1], x - eye[0])
 const midpoint = (a: Point, b: Point): Point => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
@@ -47,7 +48,7 @@ function building([id, h, floors, residential, coords]: [number, number, number,
   return { id, h, floors, residential, ring, sides, center, depth }
 }
 
-const blocks = (map.buildings as Parameters<typeof building>[0][])
+export const blocks = (map.buildings as Parameters<typeof building>[0][])
   .map(building)
   .sort((a, b) => b.depth - a.depth)
 
@@ -245,7 +246,7 @@ export function panorama(width: number, height: number) {
   const vertical = Math.min(Math.max(focal * 1.17, Math.min(focal * 1.8, height * 0.8)), height * 0.98)
   const horizon = height - Math.min(height * 0.184, vertical * 0.24)
   const project: Project = (p, z) => [
-    width * 0.5 - (bearing(p) + (14 * Math.PI) / 180) * focal,
+    width * 0.5 - (bearing(p) - cameraBearing) * focal,
     horizon + ((eyeHeight - z) * vertical) / distance(p),
   ]
   return { focal, horizon, project, vertical }
@@ -255,7 +256,7 @@ export function city(width: number, height: number, dpr: number) {
   const { focal, horizon, project, vertical } = panorama(width, height)
   const top = Math.floor(height * 0.61)
   const lighting = receivers(width, height, top, eye, ({ x, y, depth }) => {
-    const angle = (width / 2 - x) / focal - (14 * Math.PI) / 180
+    const angle = (width / 2 - x) / focal + cameraBearing
     return [
       depth * Math.cos(angle),
       depth * Math.sin(angle),
