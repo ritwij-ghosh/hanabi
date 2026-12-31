@@ -119,6 +119,12 @@ export class FireworkRenderer {
   private silver = light('#fff2db')
   private flash = light('#ffdfac', true)
 
+  prepareColor(color: string): void {
+    if (!this.lights.has(color)) this.lights.set(color, light(color))
+    if (!this.haze.has(color)) this.haze.set(color, light(color, true))
+    this.tintedSmoke(color)
+  }
+
   private tintedSmoke(color: string): HTMLCanvasElement {
     let sprite = this.litSmoke.get(color)
     if (!sprite) {

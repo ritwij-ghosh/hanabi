@@ -3,7 +3,7 @@ import { collectLights } from './lighting'
 import { Smoke } from './smoke'
 import { getBackdrop, skylineTopFor } from './backdropRegistry'
 import { AutoplaySequence, defaultAutoplay, type AutoplaySettings } from './autoplay'
-import { pickEnabledType } from './fireworkRegistry'
+import { fireworkTypes, pickEnabledType } from './fireworkRegistry'
 import { ShowAudio } from './audio'
 import { clamp } from './math'
 import { STEP } from './shared'
@@ -33,6 +33,7 @@ export class FireworksShow {
   private renderer = new FireworkRenderer()
   private accumulator = 0
   private raf = 0
+  private warmup = 0
   private lastTime = 0
   private lastDraw = -Infinity
   private backdropReady = false
@@ -87,8 +88,27 @@ export class FireworksShow {
   stop(): void {
     this.running = false
     cancelAnimationFrame(this.raf)
+    if (window.cancelIdleCallback) window.cancelIdleCallback(this.warmup)
+    else window.clearTimeout(this.warmup)
     document.removeEventListener('visibilitychange', this.onVisibility)
     this.audio.close()
+  }
+
+  // Build one set of glow and smoke textures per idle slot during the intro.
+  // The renderer still creates uncached colors on demand for early launches.
+  prepareBursts(): void {
+    const colors = fireworkTypes.flatMap(type => type.burstColors ?? [])
+    const schedule = () => {
+      if (!colors.length) return
+      this.warmup = window.requestIdleCallback
+        ? window.requestIdleCallback(next, { timeout: 80 })
+        : window.setTimeout(next, 32)
+    }
+    const next = () => {
+      this.renderer.prepareColor(colors.shift()!)
+      schedule()
+    }
+    schedule()
   }
 
   resize(): void {

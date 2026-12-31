@@ -25,7 +25,7 @@ npm run preview
 - Open **Autoplay settings** beside Play to change the launch frequency, intensity (1–5× launch density), burst size and horizontal spread. Higher intensity sends up more shells at random intervals. Select one or more firework types for autoplay. Changes apply to upcoming launches and are saved in this browser.
 - Use **Reset** to restore the defaults. Press Escape or tap the settings button again to close the panel.
 - Use the speaker to mute or restore sound. The fullscreen button appears on supported browsers.
-- Move the pointer, tap the skyline or press Tab to reveal the controls. They fade with the cursor after 3.5 seconds of inactivity unless the settings panel is open.
+- The logo and tagline stay centered for 0.5 seconds after their entrance finishes. Then move the pointer, tap the skyline or press Tab to reveal the controls. They fade with the cursor after 3.5 seconds of inactivity unless the settings panel is open.
 - With the sky focused, press Enter or Space to launch. Use the arrow keys in the firework picker.
 
 The skyline sits in the bottom third of the screen. Clicks on the buildings do not launch shells.

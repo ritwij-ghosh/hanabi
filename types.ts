@@ -36,6 +36,7 @@ export interface FireworkType {
   blurb: string
   accent: string
   rocketColor: string
+  burstColors?: readonly string[]
   burstSound: 'boom' | 'willow' | 'crackle'
   burst: (origin: Vec2, scale: number) => BurstResult
 }

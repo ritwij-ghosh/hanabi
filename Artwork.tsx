@@ -1,6 +1,6 @@
 import spark from './favicon.svg?inline'
 
-export function Wordmark() {
+export function Wordmark({ onReady }: { onReady: () => void }) {
   return (
     <svg className="wordmark" viewBox="0 0 364 110" aria-hidden="true">
       <g stroke="currentColor" strokeWidth="10.5" fill="none">
@@ -9,7 +9,8 @@ export function Wordmark() {
         <ellipse cx="225" cy="72.5" rx="23" ry="24.5" />
         <ellipse cx="293" cy="72.5" rx="23" ry="24.5" />
       </g>
-      <image className="spark" href={spark} x="313" y="-1" width="48" height="48" />
+      <image className="spark" href={spark} x="313" y="-1" width="48" height="48"
+        onLoad={onReady} onError={onReady} />
     </svg>
   )
 }

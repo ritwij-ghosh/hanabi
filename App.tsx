@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { ControlIcon, ShellIcon, Wordmark } from './Artwork'
 import { AutoplayControls } from './AutoplayControls'
 import { loadAutoplay, saveAutoplay } from './autoplay'
@@ -16,25 +16,54 @@ declare global {
   }
 }
 
-function useOverlay() {
+function useOverlay(show: RefObject<FireworksShow | null>) {
+  const brand = useRef<HTMLElement>(null)
+  const [sparkReady, setSparkReady] = useState(false)
   const [phase, setPhase] = useState<'intro' | 'active' | 'idle'>('intro')
 
   useEffect(() => {
+    if (!sparkReady || !brand.current) return
+    const controller = new AbortController()
+    const { signal } = controller
+    let frame: number
     let timer: number
     const wake = () => {
       setPhase('active')
       window.clearTimeout(timer)
       timer = window.setTimeout(() => setPhase('idle'), 3500)
     }
-    const events = ['pointermove', 'pointerdown', 'keydown', 'focusin', 'fullscreenchange']
-    for (const event of events) window.addEventListener(event, wake)
-    return () => {
-      window.clearTimeout(timer)
-      for (const event of events) window.removeEventListener(event, wake)
+    const listen = () => {
+      document.removeEventListener('visibilitychange', hold)
+      for (const event of ['pointermove', 'pointerdown', 'keydown', 'focusin', 'fullscreenchange']) {
+        window.addEventListener(event, wake, { signal })
+      }
     }
-  }, [])
+    // Wait for a fully painted, visible intro. Discard input during the hold.
+    const hold = () => {
+      cancelAnimationFrame(frame)
+      window.clearTimeout(timer)
+      if (!document.hidden) {
+        frame = requestAnimationFrame(() => {
+          timer = window.setTimeout(listen, 500)
+        })
+      }
+    }
+    const animations = brand.current.getAnimations({ subtree: true })
+    // Reduced motion has no animations. A cancelled animation must not lock the UI.
+    Promise.allSettled([document.fonts.ready, ...animations.map(a => a.finished)]).then(() => {
+      if (signal.aborted) return
+      show.current?.prepareBursts()
+      document.addEventListener('visibilitychange', hold, { signal })
+      hold()
+    })
+    return () => {
+      controller.abort()
+      cancelAnimationFrame(frame)
+      window.clearTimeout(timer)
+    }
+  }, [sparkReady, show])
 
-  return phase
+  return { phase, brand, onReady: () => setSparkReady(true) }
 }
 
 function FullscreenButton() {
@@ -75,7 +104,7 @@ function App() {
   const [selected, setSelected] = useState(DEFAULT_FIREWORK_ID)
   const [muted, setMuted] = useState(false)
   const [playing, setPlaying] = useState(false)
-  const overlay = useOverlay()
+  const { phase, brand, onReady } = useOverlay(showRef)
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -125,7 +154,7 @@ function App() {
   }
 
   return (
-    <main className="app" data-idle={overlay === 'idle'} data-started={overlay !== 'intro'}>
+    <main className="app" data-idle={phase === 'idle'} data-started={phase !== 'intro'}>
       <canvas
         ref={canvasRef}
         className="stage"
@@ -144,8 +173,8 @@ function App() {
         }}
       />
 
-      <header className="brand">
-        <h1 aria-label="Hanabi"><Wordmark /></h1>
+      <header className="brand" ref={brand}>
+        <h1 aria-label="Hanabi"><Wordmark onReady={onReady} /></h1>
         <p className="hint">Touch the sky. Watch it bloom.</p>
       </header>
 
